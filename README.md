@@ -1,5 +1,7 @@
 # Valor Idle Helper (extensão do Chrome)
 
+📊 **Resultados completos das simulações (~370 mil lutas):** [SIMULACAO.md](SIMULACAO.md)
+
 Um ajudante estilo MetaTFT para https://valoridle.com.br/.
 
 ## Sobreposições no próprio jogo
