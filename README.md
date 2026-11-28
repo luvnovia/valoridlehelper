@@ -36,16 +36,15 @@ O botão dourado **VI** (canto inferior direito) ou o **Painel** do HUD abre:
 | **Heróis** | Todos os seus heróis por poder; ★ marca a equipe recomendada. |
 | **⚙** | Liga/desliga cada sobreposição e o HUD. |
 
-Página de teste sem abrir o jogo: `test/demo.html` (copia a marcação dos cards do jogo com um save real); sirva a pasta `extension` com `python -m http.server` e abra `/test/demo.html`.
-
 **Só leitura.** Lê o seu save do armazenamento local da página e nunca clica, altera ou envia nada. Você aplica as mudanças no jogo.
 
 ## Instalar
 
-1. Abra `chrome://extensions` no Chrome.
-2. Ligue o **Modo do desenvolvedor** (canto superior direito).
-3. Clique em **Carregar sem compactação** e escolha esta pasta `extension`.
-4. Abra ou recarregue a aba do jogo.
+1. Baixe este repositório: botão verde **Code → Download ZIP** e extraia a pasta (ou `git clone https://github.com/luvnovia/valoridlehelper`).
+2. Abra `chrome://extensions` no Chrome.
+3. Ligue o **Modo do desenvolvedor** (canto superior direito).
+4. Clique em **Carregar sem compactação** e escolha a pasta extraída (a que tem o `manifest.json`).
+5. Abra ou recarregue a aba do jogo.
 
 ## Como ele decide
 
@@ -62,4 +61,4 @@ Página de teste sem abrir o jogo: `test/demo.html` (copia a marcação dos card
 
 ## Atualizar
 
-Se o jogo atualizar, rode de novo `node sim/fetch-game.mjs` do simulador, extraia `sim/results/game_data.json` e rode `node extension/build-data.js`.
+Quando sair versão nova, baixe o ZIP de novo (ou `git pull`) e clique em ↻ na extensão em `chrome://extensions`.
