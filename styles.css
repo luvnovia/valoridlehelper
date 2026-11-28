@@ -1,0 +1,62 @@
+#vih-root { all: initial; font-family: Arial, Helvetica, sans-serif; }
+#vih-toggle { position: fixed; right: 14px; bottom: 14px; z-index: 2147483646; width: 58px; height: 58px; border-radius: 50%; border: 2px solid #ffc23d;
+  background: radial-gradient(circle at 30% 30%, #3a4a6b, #141b2d); color: #ffc23d; font: 700 18px Arial; cursor: pointer; box-shadow: 0 4px 16px rgba(0,0,0,.5); line-height: 1; }
+#vih-toggle span { display: block; font-size: 9px; color: #cfd5dc; font-weight: 400; }
+#vih-panel { position: fixed; right: 14px; bottom: 82px; z-index: 2147483647; width: 420px; max-height: 78vh; display: flex; flex-direction: column;
+  background: #121826; color: #e8ecf2; border: 1px solid #ffc23d; border-radius: 10px; box-shadow: 0 10px 40px rgba(0,0,0,.6); font: 13px/1.4 Arial; }
+#vih-panel[hidden] { display: none; }
+#vih-panel header { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid #2a3550; }
+#vih-panel header b { flex: 1; color: #ffc23d; font-size: 15px; }
+#vih-panel header button { background: none; border: 1px solid #3a4a6b; color: #e8ecf2; border-radius: 6px; width: 26px; height: 26px; cursor: pointer; font-size: 15px; }
+#vih-grade { font-weight: 700; padding: 2px 8px; border-radius: 6px; }
+#vih-panel nav { display: flex; border-bottom: 1px solid #2a3550; }
+#vih-panel nav button { flex: 1; background: none; border: 0; color: #9aa3ad; padding: 8px 4px; cursor: pointer; font: 600 12px Arial; border-bottom: 2px solid transparent; }
+#vih-panel nav button.on { color: #ffc23d; border-bottom-color: #ffc23d; }
+#vih-body { overflow-y: auto; padding: 10px 12px; }
+#vih-panel footer { padding: 6px 12px; font-size: 10px; color: #7c8699; border-top: 1px solid #2a3550; }
+#vih-panel h4 { margin: 12px 0 6px; color: #ffc23d; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; }
+.vih-muted { color: #9aa3ad; } .vih-good { color: #63be7b; } .vih-bad, .vih-warn { color: #ff8a7a; font-size: 12px; }
+.vih-sum { display: flex; gap: 12px; align-items: center; background: #1b2338; padding: 10px; border-radius: 8px; }
+.vih-big { font: 700 34px Arial; width: 56px; height: 56px; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex: none; }
+.vih-gS { background: #ff7ad9; color: #1a0f1a; } .vih-gA { background: #63be7b; color: #0c1f12; } .vih-gB { background: #ffc23d; color: #241800; }
+.vih-gC { background: #ff9b3d; color: #241000; } .vih-gD { background: #ff3d3d; color: #fff; }
+.vih-hero { border-left: 4px solid var(--rc); background: #1b2338; border-radius: 6px; padding: 7px 9px; margin: 6px 0; }
+.vih-hn { display: flex; gap: 6px; align-items: baseline; } .vih-hn em { color: var(--rc); font-style: normal; font-size: 11px; flex: 1; } .vih-hn strong { color: #ffc23d; }
+.vih-hs { color: #9aa3ad; font-size: 11px; } .vih-hk { font-size: 12px; margin-top: 2px; }
+.vih-set { display: inline-block; font-size: 10px; padding: 1px 6px; margin: 3px 4px 0 0; border-radius: 10px; background: #2a3550; color: #9aa3ad; }
+.vih-set.on { background: #3f6b3f; color: #d6f5d6; }
+.vih-notes { margin: 0; padding-left: 18px; } .vih-notes li { margin: 3px 0; }
+.vih-notes li.k-team { color: #ff8a7a; } .vih-notes li.k-skill b, .vih-notes li.k-gear b, .vih-notes li.k-set b, .vih-notes li.k-ring b { color: #ffc23d; }
+.vih-moves { margin: 0; padding-left: 22px; } .vih-moves li { margin: 3px 0; }
+.vih-t { width: 100%; border-collapse: collapse; font-size: 12px; } .vih-t th { text-align: left; color: #9aa3ad; font-weight: 600; border-bottom: 1px solid #2a3550; padding: 3px; }
+.vih-t td { padding: 3px; border-bottom: 1px solid #1f2840; vertical-align: top; } .vih-t tr.inp td { background: #1e2a44; }
+
+.vih-badge { display: flex; flex-direction: column; gap: 1px; margin-top: 5px; padding: 4px 6px; border-radius: 6px; background: rgba(18,24,38,.92); border: 1px solid #ffc23d;
+  font: 11px/1.3 Arial; color: #e8ecf2; text-align: left; }
+.vih-badge b { font-size: 12px; } .vih-badge span { color: #cfd5dc; }
+.vih-badge .hi, .vih-t td.hi { color: #63be7b; } .vih-badge .mid, .vih-t td.mid { color: #ffc23d; } .vih-badge .lo, .vih-t td.lo { color: #ff8a7a; }
+#vih-panel { width: 460px; } #vih-panel nav button { font-size: 11px; }
+
+/* ---------- sobreposições nos cards do jogo ---------- */
+.vih-ov { position: absolute; top: 2px; right: 2px; z-index: 50; display: flex; align-items: center; gap: 3px; pointer-events: auto; cursor: help;
+  padding: 1px 4px; border-radius: 5px; background: rgba(12,16,28,.88); border: 1px solid rgba(255,194,61,.7); font: 700 10px/1.25 Arial; color: #e8ecf2;
+  white-space: nowrap; box-shadow: 0 1px 4px rgba(0,0,0,.5); }
+.vih-ov b.hi { color: #63be7b; } .vih-ov b.mid { color: #ffc23d; } .vih-ov b.lo { color: #ff8a7a; }
+.vih-ov i { font-style: normal; color: #ff7ad9; } .vih-ov small { font-weight: 400; color: #cfd5dc; font-size: 9px; }
+.vih-ov em { font-style: normal; } .vih-ov em.good { color: #ffd25a; } .vih-ov em.bad { color: #ff8a7a; }
+.vih-ov.pick { top: auto; bottom: 2px; }
+/* ---------- HUD ---------- */
+#vih-hud { position: fixed; z-index: 2147483645; display: flex; align-items: center; gap: 8px; max-width: 560px; padding: 4px 6px 4px 4px; border-radius: 8px;
+  background: rgba(18,24,38,.94); border: 1px solid #ffc23d; color: #e8ecf2; font: 12px/1.2 Arial; box-shadow: 0 4px 14px rgba(0,0,0,.5); }
+#vih-hud[hidden] { display: none; }
+.vih-hud-drag { cursor: move; color: #7c8699; padding: 0 2px; user-select: none; }
+.vih-hud-g { width: 22px; height: 22px; border-radius: 5px; display: flex; align-items: center; justify-content: center; font-size: 14px; }
+.vih-hud-n { color: #cfd5dc; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 300px; cursor: help; }
+.vih-hud-open { background: #ffc23d; color: #241800; border: 0; border-radius: 5px; padding: 3px 8px; font: 700 11px Arial; cursor: pointer; }
+.vih-opt { display: flex; gap: 8px; align-items: flex-start; margin: 6px 0; cursor: pointer; } .vih-opt small { display: block; color: #9aa3ad; font-size: 11px; }
+
+#vih-panel nav { flex-wrap: wrap; } #vih-panel nav button { flex: 1 0 auto; padding: 6px 6px; }
+.vih-ov.dung { top: 6px; right: 6px; font-size: 11px; }
+
+.vih-sw { display: flex; gap: 6px; margin-bottom: 8px; } .vih-sw button { flex: 1; background: #1b2338; color: #cfd5dc; border: 1px solid #2a3550; border-radius: 6px; padding: 6px; cursor: pointer; font: 600 12px Arial; }
+.vih-sw button.on { border-color: #ffc23d; color: #ffc23d; } .vih-sw small { display: block; font-weight: 400; font-size: 10px; color: #9aa3ad; }

@@ -1,0 +1,65 @@
+# Valor Idle Helper (extensão do Chrome)
+
+Um ajudante estilo MetaTFT para https://valoridle.com.br/.
+
+## Sobreposições no próprio jogo
+
+Selos pequenos aparecem direto nos cards do jogo. Passe o mouse em qualquer selo para ver os detalhes:
+
+| Onde | O que o selo mostra |
+|---|---|
+| **Sua equipe** (aba Jogar) e **aba Heróis** | % dos atributos de nascença para a função na melhor equipe, tier (S/A/B), ★ = na equipe recomendada, ★↑ = coloque na equipe, ⇄ = trocar, % do poder da equipe |
+| **Trocar herói** (seletor da equipe) | Quanto o placar da equipe sobe/desce com aquele herói no lugar |
+| **Equipar item num espaço** | Quanto a equipe ganha/perde com aquele item; ★ no item recomendado |
+| **Inventário** | ★ + herói onde o item deve ir, % das rolagens, "sobra" |
+| **Mercado** | % dos atributos/rolagens, tier, ★ meta, comparação com o seu herói ou ganho para a sua equipe |
+| **Forja** | Prioridade de refino (#1, #2…) com o ganho, "extrair", "sobra" |
+| **Masmorras** | Chance estimada do próximo nível, ★ "faça" na prioridade do dia, poder necessário para ~70% |
+| **Guild: Boss** | ★ nos heróis da melhor equipe de dano para o Boss da Guild |
+| **Guild: Expedição** | ✓ banco (bom para mandar), ⚠ equipe (enfraquece o mapa), ⚠ itens (leva itens da equipe recomendada) |
+
+Uma **barra fixa (HUD)** mostra a nota, poder atual → recomendado e o próximo passo; arraste pelo ⠿ e clique em **Painel** para abrir o painel completo. Cada sobreposição pode ser desligada na aba ⚙ do painel.
+
+## Painel
+
+O botão dourado **VI** (canto inferior direito) ou o **Painel** do HUD abre:
+
+| Aba | O que mostra |
+|---|---|
+| **Sua equipe** | Nota (S/A/B/C/D) = sua equipe em % da melhor equipe que os seus heróis conseguem montar. Poder agora × recomendado, ajustes rápidos (habilidades erradas, espaços vazios, peças de conjunto faltando, acessório errado) e um card por herói. |
+| **Mudanças** | Passo a passo até a equipe recomendada: trocas na equipe, habilidades e cada troca de equipamento ("Kael · Bota: Botas do Bastião (Épico) (tirar de Raga)"). |
+| **Mercado** | Nota de cada anúncio visível na aba Mercado do jogo (também aparece como selo em cada card). **Heróis:** *Atributos %* = o quanto os atributos de nascença chegam perto do perfeito para a função na melhor equipe (Tanque: Defesa; DPS: Ataque, Crítico, Vel. de Ataque; Curandeiro/Buffer: Suporte, Defesa). *Valor meta* também conta a raridade (Supremo = 100%) e o tier do herói. *vs o seu melhor* compara com a sua cópia, no nível dela. **Itens:** *Rolagens %* em relação à melhor rolagem possível na raridade, para qual função serve e *Para você* = quanto melhoraria a sua equipe e em qual herói. |
+| **Forja** | Melhores refinos por ganho da equipe por fragmento (com custo em ouro e chance de sucesso), itens sobrando para combinar com a chance de subir de raridade, itens refinados para extrair e peças de conjunto que faltam, com a masmorra que dropa cada espaço. |
+| **Masmorras** | Se a entrada do dia está livre, a masmorra para fazer agora, e para cada uma: próximo nível, poder recomendado, chance agora e com a equipe recomendada, poder para ~70% e prêmio (baús e ouro). Prioridade = chance × quanto a sua equipe precisa de itens daquele espaço × baús dourados. Dicas para o chefe (dano em área, fúria a 50%, 2 min). |
+| **Guild** | Melhor equipe para o Boss da Guild (só dano conta; 2 DPS + 2 buffers costuma ganhar) e quanto a sua equipe do Boss rende em relação a ela; prêmios por posição. Expedições: exigido de cada uma, chance se os 5 membros forem como o seu melhor herói do banco, qual entrar, quem mandar (com aviso se leva itens da equipe recomendada). Missões diárias e quais habilidades da guild pedir. |
+| **Meta** | Melhor equipe **para cada raridade** (Comum → Supremo) com habilidades e conjuntos ajustados, onde gastar raridade primeiro (DPS → tanque → Seraphine/curandeiro → Elyon), a melhor mistura de raridades por orçamento, as tabelas raridade do herói × raridade do equipamento e nível × raridade, e as regras que o simulador provou. |
+| **Heróis** | Todos os seus heróis por poder; ★ marca a equipe recomendada. |
+| **⚙** | Liga/desliga cada sobreposição e o HUD. |
+
+Página de teste sem abrir o jogo: `test/demo.html` (copia a marcação dos cards do jogo com um save real); sirva a pasta `extension` com `python -m http.server` e abra `/test/demo.html`.
+
+**Só leitura.** Lê o seu save do armazenamento local da página e nunca clica, altera ou envia nada. Você aplica as mudanças no jogo.
+
+## Instalar
+
+1. Abra `chrome://extensions` no Chrome.
+2. Ligue o **Modo do desenvolvedor** (canto superior direito).
+3. Clique em **Carregar sem compactação** e escolha esta pasta `extension`.
+4. Abra ou recarregue a aba do jogo.
+
+## Como ele decide
+
+- **Atributos:** as fórmulas do próprio jogo (v0.9.0), então o Poder bate exatamente com o do jogo, incluindo bônus de conjunto e refino.
+- **Equipe:** monta a melhor "1 tanque · 1 DPS · 2 buffers · 1 curandeiro" e "1 tanque · 2 DPS · 1 buffer · 1 curandeiro" com os seus heróis, compara com a sua equipe atual reequipada e escolhe a melhor. Buffers só valem mais que um 2º DPS quando são Raros ou melhores com Suporte suficiente, como o simulador mostrou. Com heróis no máximo ele escolhe a melhor equipe do simulador: Kael, Raga, Elyon, Seraphine, Mirelle.
+- **Equipamento:** busca local em todos os seus itens com bônus de conjunto e efeitos pesados por função.
+- **Habilidades e conjuntos:** o melhor par e o melhor conjunto para a **raridade do seu herói** (varredura de 7 raridades). Ex.: Raga Incomum usa Velocidade Sagrada + Rajada de Luz com Sombrio ×6; Raga Épica usa Espada Sagrada + Rajada de Luz com Rúnico ×6.
+- **Acessório do tanque:** roubo de vida primeiro (no simulador, 6,2% de roubo de vida no tanque valeu mais que 6,8% de redução de dano). Enquanto farma EXP, mantenha os anéis de EXP; troque na hora de empurrar chefe.
+
+### Novidades da 1.7
+- Meta por raridade, ordem de upgrade de raridade e tabelas de raridade/nível (aba Meta) a partir de ~350 mil lutas simuladas.
+- Habilidades, conjunto ideal e dicas da aba "Sua equipe" seguem a raridade de cada herói.
+- Peso do roubo de vida no tanque recalibrado com lutas reais no simulador.
+
+## Atualizar
+
+Se o jogo atualizar, rode de novo `node sim/fetch-game.mjs` do simulador, extraia `sim/results/game_data.json` e rode `node extension/build-data.js`.

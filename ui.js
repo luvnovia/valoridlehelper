@@ -1,0 +1,267 @@
+// Valor Idle Helper: painel sobreposto. Lê o save do localStorage (só leitura) e mostra recomendações.
+/* global VIH, VIH2, VIH3 */
+(function () {
+  'use strict';
+  if (window.__vihLoaded) return; window.__vihLoaded = true;
+  const D = VIH.D;
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const fmt = (n) => (n >= 1000 ? (n / 1000).toFixed(2).replace('.', ',') + 'K' : Math.round(n).toString());
+  const ROLE_ICON = { tank: '🛡️', dps: '⚔️', healer: '✚', buffer: '✦' };
+  const ROLE_PT = { tank: 'Tanque', dps: 'DPS', healer: 'Curandeiro', buffer: 'Buffer' };
+
+  function readSave() {
+    const key = Object.keys(localStorage).find((k) => k.startsWith('valor-idle-save-v1'));
+    if (!key) return null;
+    try { const s = JSON.parse(localStorage.getItem(key)); return s && Array.isArray(s.heroes) ? s : null; } catch (e) { return null; }
+  }
+
+  // ---------- DOM ----------
+  const root = document.createElement('div'); root.id = 'vih-root';
+  root.innerHTML = `
+    <button id="vih-toggle" title="Valor Idle Helper">VI<span>ajuda</span></button>
+    <aside id="vih-panel" hidden>
+      <header><b>Valor Idle Helper</b><span id="vih-grade"></span><button id="vih-refresh" title="Ler o save de novo">↻</button><button id="vih-close" title="Fechar">×</button></header>
+      <nav><button data-tab="team" class="on">Sua equipe</button><button data-tab="moves">Mudanças</button><button data-tab="store">Mercado</button><button data-tab="forge">Forja</button><button data-tab="dung">Masmorras</button><button data-tab="guild">Guild</button><button data-tab="meta">Meta</button><button data-tab="roster">Heróis</button><button data-tab="cfg" title="Configurações">⚙</button></nav>
+      <section id="vih-body"><p class="vih-muted">Abra o jogo e entre na sua conta; o helper lê o seu save sozinho.</p></section>
+      <footer>Só leitura: nunca clica nem altera o seu save. As recomendações vêm de lutas simuladas no motor do próprio jogo (v${esc(D.version)}).</footer>
+    </aside>`;
+  document.documentElement.appendChild(root);
+  const $ = (s) => root.querySelector(s);
+  let tab = 'team', last = null, lastKey = '';
+
+  $('#vih-toggle').onclick = () => { $('#vih-panel').hidden = !$('#vih-panel').hidden; if (!$('#vih-panel').hidden) refresh(true); };
+  $('#vih-close').onclick = () => ($('#vih-panel').hidden = true);
+  $('#vih-refresh').onclick = () => refresh(true);
+  root.querySelectorAll('nav button').forEach((b) => (b.onclick = () => { tab = b.dataset.tab; root.querySelectorAll('nav button').forEach((x) => x.classList.toggle('on', x === b)); render(); }));
+
+  function refresh(force) {
+    const s = readSave(); if (!s) { $('#vih-body').innerHTML = '<p class="vih-muted">Nenhum save encontrado ainda. Entre na conta e jogue alguns segundos.</p>'; return; }
+    const key = JSON.stringify([s.party, s.heroes.map((h) => [h.id, h.lv, h.ab, h.eq]), s.items.length]);
+    if (!force && key === lastKey) return;
+    lastKey = key;
+    try { last = VIH.analyze(s); last.save = s; } catch (e) { $('#vih-body').innerHTML = `<p class="vih-bad">Não deu para analisar este save (${esc(e.message)}). O jogo pode ter sido atualizado.</p>`; return; }
+    render(); if (window.VIH_OV) VIH_OV.update(last);
+  }
+
+  // ---------- telas ----------
+  function heroCard(h, eq, extra) {
+    const i = last.heroInfo(h, eq);
+    const sets = i.sets.filter((s) => s.n >= 2).map((s) => `<span class="vih-set ${s.tier ? 'on' : ''}">${esc(D.SETS[s.k].n)} ${s.n}/6</span>`).join('');
+    const ag = D.AGENTS[h.a], sk = h.ab.map((x) => ag.abil[x] && ag.abil[x].n).join(' + ');
+    return `<div class="vih-hero" style="--rc:${i.rar.color}">
+      <div class="vih-hn"><span>${ROLE_ICON[i.role]}</span><b>${esc(i.name)}</b><em>${esc(i.rar.name)} · Nv ${h.lv}</em><strong>${fmt(i.power)}</strong></div>
+      <div class="vih-hs">Vida ${fmt(i.maxHp)} · DPS ${fmt(i.dps)} · Redução ${(i.dr * 100).toFixed(0)}% · Crítico ${(i.critC * 100).toFixed(0)}%${i.role === 'buffer' ? ` · Buff ×${i.supF.toFixed(2).replace('.', ',')}` : ''}</div>
+      <div class="vih-hk">${esc(sk)}</div>${sets ? `<div>${sets}</div>` : ''}${extra || ''}</div>`;
+  }
+
+  function viewTeam() {
+    const a = last;
+    const pct = Math.round(a.ratio * 100);
+    let h = `<div class="vih-sum"><div class="vih-big vih-g${a.grade}">${a.grade}</div><div>
+      <b>Sua equipe está em ${pct}% do melhor que os seus heróis conseguem.</b><br>
+      Poder agora <b>${fmt(a.curPower)}</b> → recomendado <b>${fmt(a.recPower)}</b>${a.recPower > a.curPower ? ` (+${Math.round((a.recPower / a.curPower - 1) * 100)}%)` : ''}.
+      <br><small>Fase ${a.save.prog ? a.save.prog.cur + 1 : '?'} · fronteira ${a.save.prog ? a.save.prog.max + 1 : '?'}</small></div></div>`;
+    if (a.future && a.future.length) h += `<h4>Upgrades futuros (subir de nível primeiro)</h4><ul class="vih-notes">${a.future.map((f) => `<li><b>${esc(f.hero)}</b> <span style="color:${D.RAR[f.r].color}">${D.RAR[f.r].name}</span> Nv ${f.lv}: vira upgrade perto do Nv ${f.needLv}+.</li>`).join('')}</ul><p class="vih-muted">Com esses heróis no nível da equipe, ela fica ~${Math.round(a.future[0].gain * 100)}% melhor. Antes disso deixam a equipe mais fraca: heróis de nível baixo morrem rápido e os buffs somem (simulado com a sua conta).</p>`;
+    if (a.notes.length) h += `<h4>Ajustes rápidos</h4><ul class="vih-notes">${a.notes.map((n) => `<li class="k-${n.kind}"><b>${esc(n.hero)}</b> ${esc(n.text)}</li>`).join('')}</ul>`;
+    h += '<h4>Equipe atual</h4>' + a.cur.map((x) => heroCard(x, x.eq)).join('');
+    return h;
+  }
+
+  let movesMode = localStorage.getItem('vih-moves-mode') || 'free';
+  root.addEventListener('click', (e) => { const m = e.target.closest && e.target.closest('[data-vih-mode]'); if (m) { movesMode = m.dataset.vihMode; localStorage.setItem('vih-moves-mode', movesMode); render(); } });
+  function viewMoves() {
+    const a = last, b = a.best;
+    const sw = `<div class="vih-sw"><button data-vih-mode="free" class="${movesMode === 'free' ? 'on' : ''}">Só itens livres<small>sem tirar de ninguém da equipe</small></button><button data-vih-mode="all" class="${movesMode === 'all' ? 'on' : ''}">Reorganizar tudo<small>máximo possível</small></button></div>`;
+    if (movesMode === 'free') {
+      const f = a.free;
+      let h = sw + `<p class="vih-muted">Melhor item para cada herói da equipe usando só itens <b>soltos no inventário</b> ou de <b>heróis da reserva</b>, sem desequipar nenhum outro herói da equipe. Conjuntos contam.</p>`;
+      if (!f.moves.length) return h + '<p class="vih-good">Cada herói já está com o melhor item livre em cada espaço ✓</p>';
+      h += `<p class="vih-good"><b>${f.moves.length} troca(s) · equipe ${f.gain >= 0 ? '+' : ''}${(f.gain * 100).toFixed(1).replace('.', ',')}%</b> no placar.</p>`;
+      for (const ph of f.perHero) {
+        const list = f.moves.filter((m) => m.heroId === ph.id); if (!list.length) continue;
+        h += `<h4>${esc(ph.hero)} · poder ${fmt(ph.before)} → ${fmt(ph.after)}</h4><ol class="vih-moves">${list.map((m) => `<li>${esc(m.text.replace(ph.hero + ' · ', ''))}</li>`).join('')}</ol>`;
+      }
+      h += '<p class="vih-muted">No jogo: aba Heróis → herói → toque no espaço → escolha o item (o selo ✓ livre marca o certo).</p>';
+      return h;
+    }
+    if (!b) return sw + '<p>Sem recomendação.</p>';
+    let h = sw + `<p class="vih-muted">Melhor opção encontrada: <b>${esc(b.shape)}</b>. Faça as mudanças no jogo (aba Heróis → herói → espaço / habilidade).</p>`;
+    if (!a.moves.length) return h + '<p class="vih-good">Nada para mudar: sua equipe já está igual à recomendação.</p>';
+    const groups = { team: 'Trocas na equipe', skill: 'Habilidades', item: 'Equipamentos' };
+    for (const g of ['team', 'skill', 'item']) {
+      const list = a.moves.filter((m) => m.type === g); if (!list.length) continue;
+      h += `<h4>${groups[g]} (${list.length})</h4><ol class="vih-moves">${list.map((m) => `<li>${esc(m.text)}</li>`).join('')}</ol>`;
+    }
+    h += '<h4>Resultado</h4>' + b.team.map((x, i) => heroCard(x, b.asg[i])).join('');
+    h += '<p class="vih-warn">Depois não aperte "Equipar melhores itens" nem "Montar melhor equipe" no jogo: eles ignoram os bônus de conjunto e desfazem tudo isso.</p>';
+    return h;
+  }
+
+  function viewMeta() {
+    const RN = D.RAR.map((r) => r.name), rc = (i) => `<span style="color:${D.RAR[i].color}">${esc(RN[i])}</span>`;
+    const roleOf = (n) => (D.AGENTS.find((a) => a.name === n) || {}).role;
+    const mine = last && last.cur && last.cur.length ? Math.round(last.cur.reduce((a, h) => a + h.r, 0) / last.cur.length) : 6;
+    const perR = D.META_R.map((m, r) => {
+      const rows = m.team.map((n) => { const c = m.cfg[n] || {}; const role = roleOf(n);
+        return `<tr><td>${ROLE_ICON[role] || ''} <b>${esc(n)}</b></td><td>${esc((c.ab || VIH.metaSkills(n, r)).join(' + '))}</td><td>${esc(VIH.metaSetText(n, role, r))}</td></tr>`; }).join('');
+      const alt = m.top.slice(1, 4).map((t) => esc(t.team.join(', '))).join('<br>');
+      return `<details${r === mine ? ' open' : ''}><summary><b>${rc(r)}</b> · parede Nv80: ${esc(m.wall)} (fase ${m.stage})${m.gain ? ` · ajuste fino +${Math.round(m.gain * 100)}%` : ''}${r === mine ? ' · <i>sua raridade média</i>' : ''}</summary>
+        <table class="vih-t"><tr><th>Herói</th><th>Habilidades</th><th>Conjunto</th></tr>${rows}</table>
+        <p class="vih-muted">Próximas melhores equipes:<br>${alt}</p></details>`;
+    }).join('');
+    const up = D.UPG1.buffers.filter((x) => x.plusOne.length).map((x) => `<tr><td>${rc(x.base)} → ${rc(x.base + 1)}</td><td>${x.plusOne.slice(0, 3).map((p, i) => `${i ? '' : '<b>'}${esc(p.hero)} +${p.delta.toFixed(2)}${i ? '' : '</b>'}`).join(' · ')}</td></tr>`).join('');
+    const NB = D.META_R[6].team, comp = ['Kael', 'Raga', 'Elyon', 'Seraphine', 'Mirelle'];
+    const mix = D.MIX.map((x) => { const t = x.comps.buffers.top[0]; return `<tr><td>${x.budget}</td>${t.rs.map((r) => `<td>${rc(r)}</td>`).join('')}</tr>`; }).join('');
+    const grid = (rows, colKey, rowKey, rowLbl, colLbl) => { const R = [...new Set(rows.map((x) => x[0]))];
+      return `<table class="vih-t"><tr><th>${rowLbl} \ ${colLbl}</th>${RN.map((n, i) => `<th>${rc(i)}</th>`).join('')}</tr>${R.map((rv) => `<tr><td>${rowKey(rv)}</td>${[0, 1, 2, 3, 4, 5, 6].map((c) => { const v = rows.find((x) => x[0] === rv && x[1] === c); return `<td>${v ? v[2] : ''}</td>`; }).join('')}</tr>`).join('')}</table>`; };
+    return `<h4>Melhor equipe por raridade (simulado: 7 raridades, Nv80, 12 lutas por teste)</h4>
+      <p class="vih-muted">Núcleo em TODAS as raridades: Mirelle + Raga + Elyon. Tanque: Kael (Thorum em Épico/Lendário). 5º herói: Seraphine em Comum, Lendário, Mítico e Supremo; um 2º DPS (Aeron/Rey) de Incomum a Épico.</p>
+      ${perR}
+      <h4>Onde gastar raridade primeiro</h4>
+      <p class="vih-muted">Melhor upgrade de +1 raridade, partindo de uma equipe toda na mesma raridade (ganho no placar do simulador):</p>
+      <table class="vih-t"><tr><th>De → para</th><th>Melhor herói para subir</th></tr>${up}</table>
+      <p class="vih-muted">Melhor mistura com um orçamento de passos de raridade (re-testada em chefes mais difíceis até separar):</p>
+      <table class="vih-t"><tr><th>Passos</th>${comp.map((n) => `<th>${esc(n)}</th>`).join('')}</tr>${mix}</table>
+      <ul class="vih-notes"><li><b>Ordem: DPS → tanque → Seraphine / curandeiro → Elyon.</b> Raridade no DPS vale mais que em qualquer outro.</li>
+      <li>Nas misturas com poucos passos, a raridade do Elyon é a que menos importa: o buff dele bate no limite de Suporte (fator 2,5). Exceção: de Lendário para Mítico ele é o melhor upgrade único. Ele continua no time em todas as raridades.</li>
+      <li>2 buffers ≥ 2 DPS quando comparados nas mesmas fases (orçamentos 10, 20 e 25).</li></ul>
+      <h4>Raridade do herói × raridade do equipamento (fase máxima, Nv80)</h4>
+      ${grid(D.M3, 1, (v) => 'Herói ' + rc(v), 'Herói', 'Equip.')}
+      <p class="vih-muted">Equipamento conta tanto quanto (ou mais que) o herói: herói Comum com equipamento Supremo (449) passa herói Supremo com equipamento Comum (399).</p>
+      <h4>Nível × raridade (fase máxima)</h4>
+      ${grid(D.M4, 1, (v) => 'Nv' + v, 'Nível', 'Raridade')}
+      <h4>Regras que o simulador provou</h4><ul class="vih-notes">
+      <li>Chefe de mundo é corrida de dano: o chefe se enfurece depois de 75s (+20% de dano a cada 10s).</li>
+      <li>Sempre exatamente 1 tanque e 1 curandeiro.</li>
+      <li><b>Tanque: acessório de roubo de vida</b> ao empurrar chefes. No seu time, um Anel Lunar Épico com 6,2% de roubo de vida no Thorum levou a fase 329 de 0% para 75% de vitórias (redução de dano 6,8%: 50%).</li>
+      <li>Farmando EXP, use anéis de EXP (somam para o time todo); troque para roubo de vida / redução de dano na hora de empurrar chefe.</li>
+      <li>Suporte tem limite: fator de buff = mín(2,5; 1 + Suporte×(1+0,01×(nível−1))/200). Passou disso, Suporte extra não faz nada.</li>
+      <li>Todas as raridades sobem de nível com a mesma EXP, e todo herói do time ganha EXP cheia por abate.</li>
+      <li>Farme o chefe mais alto que você vence sempre: 70% de Baú Dourado a cada 15 min enquanto o poder ≤ 2× o recomendado.</li></ul>`;
+  }
+
+  function viewRoster() {
+    const s = last.save, rows = s.heroes.slice().sort((x, y) => last.heroInfo(y, y.eq).power - last.heroInfo(x, x.eq).power);
+    return `<p class="vih-muted">Todos os ${rows.length} heróis, do mais forte ao mais fraco (poder com o equipamento atual). ★ = na equipe recomendada.</p>
+      <table class="vih-t"><tr><th></th><th>Herói</th><th>Raridade</th><th>Nv</th><th>Poder</th></tr>${rows.map((h) => {
+        const i = last.heroInfo(h, h.eq), rec = last.best && last.best.team.includes(h);
+        return `<tr class="${s.party.includes(h.id) ? 'inp' : ''}"><td>${rec ? '★' : ''}</td><td>${ROLE_ICON[i.role]} ${esc(i.name)}</td><td style="color:${i.rar.color}">${esc(i.rar.name)}</td><td>${h.lv}</td><td>${fmt(i.power)}</td></tr>`;
+      }).join('')}</table>`;
+  }
+
+  // ---------- Mercado ----------
+  const pctTxt = (p) => Math.round(p * 100) + '%';
+  const pctCls = (p) => (p >= 0.85 ? 'hi' : p >= 0.65 ? 'mid' : 'lo');
+  const dec = (v, n) => v.toFixed(n).replace('.', ',');
+  function rateCard(c) {
+    if (c.kind === 'hero') return { c, h: VIH2.rateHero(c, last) };
+    return { c, i: VIH2.rateItem(c, last) };
+  }
+  function cardBadge(x) {
+    if (x.h) {
+      const h = x.h, vs = h.vsYours == null ? 'Você não tem esse herói' : (h.vsYours >= 0 ? '+' : '') + Math.round(h.vsYours * 100) + '% vs o seu melhor';
+      return `<b class="${pctCls(h.statPct)}">${pctTxt(h.statPct)} atributos</b><span>Tier ${h.tier} · ${ROLE_PT[h.role]}${h.inBest ? ' · ★ melhor equipe' : ''}</span><span>Valor meta ${pctTxt(h.metaPct)} · ${vs}</span>`;
+    }
+    const i = x.i, g = i.forYou;
+    return `<b class="${pctCls(i.quality)}">${pctTxt(i.quality)} das rolagens</b><span>Melhor para ${ROLE_PT[i.fits] || 'qualquer um'}</span><span>${g && g.gain > 0.001 ? `Para você: +${dec(g.gain * 100, 1)}% na equipe (${g.hero})` : 'Não melhora a sua equipe'}</span>`;
+  }
+  function viewStore() {
+    const cards = [...document.querySelectorAll('button.mkc')].map((el) => { const c = VIH2.parseCard(el); return c ? { el, ...rateCard(c) } : null; }).filter(Boolean);
+    let h = `<p class="vih-muted">Abra a aba <b>Mercado</b> do jogo: cada anúncio ganha um selo. <b>Atributos %</b> = o quanto os atributos de nascença do herói chegam perto do perfeito para a função dele na melhor equipe (Tanque: Defesa · DPS: Ataque, Crítico, Vel. de Ataque · Curandeiro/Buffer: Suporte, Defesa). <b>Valor meta</b> também conta a raridade (Supremo = 100%) e o tier do herói. <b>vs o seu melhor</b> compara no nível da sua cópia, sem equipamento.</p>`;
+    if (!cards.length) return h + '<p>Nenhum anúncio do Mercado na tela agora.</p>';
+    const heroes = cards.filter((x) => x.h).sort((a, b) => b.h.metaPct - a.h.metaPct);
+    const items = cards.filter((x) => x.i).sort((a, b) => ((b.i.forYou || {}).gain || 0) - ((a.i.forYou || {}).gain || 0));
+    const price = (el) => ((el.querySelector('.mkc-p') || {}).textContent || '').replace(/\s+/g, ' ').trim().slice(0, 18);
+    if (heroes.length) h += `<h4>Heróis na tela, maior valor meta primeiro</h4><table class="vih-t"><tr><th>Herói</th><th>Atrib.</th><th>Meta</th><th>vs o seu</th><th>Preço</th></tr>${heroes.map((x) => `<tr><td>${x.h.inBest ? '★ ' : ''}${esc(x.h.name)} <small style="color:${D.RAR[x.c.r].color}">${D.RAR[x.c.r].name} Nv${x.c.lv}</small></td><td class="${pctCls(x.h.statPct)}">${pctTxt(x.h.statPct)}</td><td>${pctTxt(x.h.metaPct)}</td><td>${x.h.vsYours == null ? 'novo' : (x.h.vsYours >= 0 ? '+' : '') + Math.round(x.h.vsYours * 100) + '%'}</td><td>${esc(price(x.el))}</td></tr>`).join('')}</table>`;
+    if (items.length) h += `<h4>Itens na tela, maior melhoria primeiro</h4><table class="vih-t"><tr><th>Item</th><th>Rolagens</th><th>Para você</th><th>Preço</th></tr>${items.map((x) => `<tr><td>${esc(VIH.itemName(x.c))} <small style="color:${D.RAR[x.c.r].color}">${D.RAR[x.c.r].name}</small></td><td class="${pctCls(x.i.quality)}">${pctTxt(x.i.quality)}</td><td>${x.i.forYou && x.i.forYou.gain > 0.001 ? '+' + dec(x.i.forYou.gain * 100, 1) + '% · ' + esc(x.i.forYou.hero) : '-'}</td><td>${esc(price(x.el))}</td></tr>`).join('')}</table>`;
+    return h;
+  }
+
+  // ---------- Forja ----------
+  function viewForge() {
+    const f = VIH2.forge(last);
+    let h = `<p class="vih-muted">Fragmentos: <b>${f.frag}</b>. Eles só caem de chefes de mundo à sua altura (10%, de 8 a 12), então gaste onde rendem mais.</p>`;
+    h += '<h4>Melhores refinos (ganho da equipe por fragmento)</h4>';
+    h += f.refine.length ? `<table class="vih-t"><tr><th>Item</th><th>Passo</th><th>Equipe</th><th>Custo</th><th>Chance</th></tr>${f.refine.map((x) => `<tr><td>${esc(x.hero)} · ${esc(x.slot)}<br><small style="color:${D.RAR[x.r].color}">${esc(x.item)}</small></td><td>+${x.from}→+${x.from + 1}</td><td class="${x.gain > 0.01 ? 'hi' : 'mid'}">+${dec(x.gain * 100, 2)}%</td><td>${x.frag} frag.<br><small>${x.gold.toLocaleString('pt-BR')} ouro</small></td><td>${Math.round(x.p * 100)}%</td></tr>`).join('')}</table><p class="vih-muted">Do +1 ao +3 nunca falha. A partir do +4, se falhar o item volta 1 nível. No +6 ganha uma linha extra aleatória.</p>` : '<p>Nada para refinar.</p>';
+    h += '<h4>Combinar (4 da mesma raridade → 1, chance de subir)</h4><p class="vih-muted">Só itens sobrando: fora do equipamento recomendado, sem cadeado e sem refino.</p>';
+    h += `<table class="vih-t"><tr><th>Raridade</th><th>Sobrando</th><th>Combinações</th><th>Chance de subir</th><th>Subidas esperadas</th></tr>${f.combine.map((x) => `<tr><td style="color:${D.RAR[x.r].color}">${x.name}</td><td>${x.spare}</td><td>${x.fuses}</td><td>${x.p ? Math.round(x.p * 100) + '%' : 'impossível'}</td><td>${dec(x.expectedUps, 2)}</td></tr>`).join('')}</table>`;
+    h += '<p class="vih-muted">Combinar é uma aposta com pouca chance (Comum 15% … Épico 6%; Lendário→Mítico não existe). Vender os itens fracos costuma valer mais, a não ser que você esteja atrás de peças de conjunto.</p>';
+    if (f.extract.length) h += `<h4>Extrair (itens refinados que você não usa mais)</h4><ul class="vih-notes">${f.extract.map((x) => `<li>${esc(x.item)} (+${x.rf}): devolve metade dos fragmentos</li>`).join('')}</ul>`;
+    h += `<h4>Peças de conjunto da equipe recomendada</h4><table class="vih-t"><tr><th>Herói</th><th>Conjunto alvo</th><th>Usando</th><th>Possui</th><th>Faltando → farmar em</th></tr>${f.sets.map((x) => `<tr><td>${esc(x.hero)}</td><td>${esc(x.set)}</td><td>${x.worn}/6</td><td>${x.owned}/6</td><td>${x.missing.map((m) => `${esc(m.slot)} <small>(${esc(m.dungeon || '?')})</small>`).join('<br>') || '✓ completo'}</td></tr>`).join('')}</table>`;
+    return h;
+  }
+
+
+
+  // ---------- Masmorras ----------
+  const pc = (p) => Math.round(p * 100) + '%';
+  const clsP = (p) => (p >= 0.7 ? 'hi' : p >= 0.35 ? 'mid' : 'lo');
+  function viewDung() {
+    const d = VIH3.dungeons(last);
+    let h = `<div class="vih-sum"><div class="vih-big ${d.avail ? 'vih-gA' : 'vih-gC'}" style="font-size:20px">${d.avail ? '✓' : '✗'}</div><div>
+      <b>${d.avail ? 'Entrada do dia disponível.' : 'Entrada de hoje já usada.'}</b> O nível 1 de cada masmorra é grátis; depois, 1 entrada por dia, e ela só é gasta quando você vence o chefe.
+      <br><small>Seu poder ${fmt(d.powCur)} · com a equipe recomendada ${fmt(d.powRec)}${d.unopened ? ` · ${d.unopened} baú(s) de masmorra para abrir` : ''}</small></div></div>`;
+    if (d.best) h += `<p class="vih-good"><b>Faça agora: ${esc(d.best.name)} nível ${d.best.next}</b> (${pc(d.best.p)} de chance estimada${d.best.free ? ', grátis' : ''}). Dropa ${esc(d.best.slotName)}, ${d.best.chests.length} baús.</p>`;
+    else h += '<p class="vih-warn">Nenhuma masmorra com boa chance hoje. Suba o poder até o valor da coluna "Poder p/ 70%".</p>';
+    h += `<table class="vih-t"><tr><th>Masmorra (dropa)</th><th>Próx.</th><th>Recomendado</th><th>Chance agora</th><th>Com equipe recom.</th><th>Poder p/ 70%</th><th>Prêmio</th></tr>${d.rows.map((r) => r.maxed ? `<tr><td>${esc(r.name)}<br><small>${esc(r.slotName)}</small></td><td colspan="6">✓ completa (10/10)</td></tr>` :
+      `<tr><td>${r.rank === 1 ? '★ ' : ''}${esc(r.name)}<br><small>${esc(r.slotName)} · ${esc(r.boss)}</small></td><td>Nv ${r.next}${r.free ? '<br><small>grátis</small>' : ''}</td><td>${fmt(r.rec)}</td><td class="${clsP(r.p)}">${pc(r.p)}</td><td class="${clsP(r.pRec)}">${pc(r.pRec)}</td><td>${fmt(r.powNeed)}</td><td>${r.chests.length} baús<br><small>${r.chests.filter((c) => c === 'Dourado').length} dourado(s) · ${fmt(r.gold)} ouro</small></td></tr>`).join('')}</table>`;
+    h += `<h4>Como vencer as masmorras</h4><ul class="vih-notes">
+      <li>O chefe ataca a <b>equipe toda</b> (colunas, ondas, raios, tempestades) e entra em <b>fúria a 50% da vida</b>. Limite de 2 minutos.</li>
+      <li>Leve <b>curandeiro</b> e Defesa alta; o dano em área pune equipes sem cura.</li>
+      <li>Prioridade = chance × quanto a sua equipe recomendada precisa de itens daquele espaço (peças de conjunto faltando, raridade baixa) × baús dourados.</li>
+      <li>A chance é uma estimativa: curva calibrada no simulador com a sua conta (0,94× o recomendado venceu sempre; 0,72× ~1/3).</li></ul>`;
+    return h;
+  }
+
+  // ---------- Guild ----------
+  function viewGuild() {
+    const g = VIH3.guild(last), D2 = D;
+    const name = (h) => `${esc(D2.AGENTS[h.a].name)} <small style="color:${D2.RAR[h.r].color}">${D2.RAR[h.r].name} Nv${h.lv}</small>`;
+    let h = '<h4>Boss da Guild (ranking semanal de dano)</h4>';
+    if (g.bestBoss) {
+      const same = g.gbt.length === 5 && g.bestBoss.team.every((x) => g.gbt.includes(x));
+      h += `<p>Melhor equipe para dano agora (<b>${esc(g.bestBoss.shape)}</b>): ${g.bestBoss.team.map(name).join(', ')}.</p>
+        <p class="${same || g.bossRatio >= 0.97 ? 'vih-good' : 'vih-warn'}">Sua equipe do Boss: ${g.gbt.map(name).join(', ') || '—'} → <b>${pc(g.bossRatio)}</b> do dano da melhor.${same ? ' ✓' : ''}</p>
+        <ul class="vih-notes"><li>O Titã não morre: só conta o dano em ${D2.GD.BOSS_ACTS} ações. Curandeiro rende pouco; 2 buffers + 2 DPS costumam ganhar.</li>
+        <li>Usa o equipamento atual de cada herói (os mesmos itens da equipe do mapa).</li>
+        <li>Prêmios por posição na guild: ${D2.GD.BOSS_RW.map(([n, t]) => (n === 999 ? 'resto' : 'top ' + n) + ': ' + t).join(' · ')}.</li></ul>`;
+    }
+    h += '<h4>Expedições (12 h, 5 vagas por expedição, 1 por membro)</h4>';
+    h += `<p class="vih-muted">Chance = 20% + 70% × (soma do poder dos 5 heróis ÷ exigido) + 3% por nível de Vigor. O herói e os itens dele ficam fora por 12 h: mande heróis do banco.</p>`;
+    h += `<table class="vih-t"><tr><th>Expedição</th><th>Exigido</th><th>Seu melhor do banco</th><th>Se os 5 forem assim</th></tr>${g.exps.map((e) => `<tr><td>${e.tier === g.bestExp.tier ? '★ ' : ''}${esc(e.name)}</td><td>${fmt(e.req)}</td><td>${pc(e.share)} do exigido</td><td class="${clsP(e.ifFive)}">${pc(e.ifFive)}</td></tr>`).join('')}</table>`;
+    h += `<p>Melhor para entrar: <b>${esc(g.bestExp.name)}</b>.</p>`;
+    if (g.sendCands.length) h += `<p>Quem mandar (banco, mais forte primeiro):</p><ol class="vih-moves">${g.sendCands.map((c) => `<li>${esc(c.name)} <small style="color:${D2.RAR[c.r].color}">${D2.RAR[c.r].name} Nv${c.lv}</small> · ${fmt(c.p)}${c.takesRecItems ? ' <span class="vih-bad">⚠ leva itens da equipe recomendada: tire antes</span>' : ''}</li>`).join('')}</ol>`;
+    if (g.inExp.length) h += `<p class="vih-muted">Em expedição agora: ${g.inExp.map(esc).join(', ')}.</p>`;
+    h += `<h4>Missões diárias da guild</h4><ul class="vih-notes">${D2.GD.MISS.map(([, n, d, xp]) => `<li><b>${esc(n)}</b>: ${esc(d)} (+${xp} EXP da guild)</li>`).join('')}</ul>`;
+    h += `<h4>Habilidades da guild (o que pedir para o líder)</h4><ul class="vih-notes">${D2.GD.SKILLS.map(([k, n, d, mx]) => `<li><b>${esc(n)}</b> (máx ${mx}): ${esc(d)}${k === 'fury' ? ' · prioridade se a guild disputa o ranking do Boss' : k === 'vigor' ? ' · prioridade para expedições altas' : ''}</li>`).join('')}</ul>`;
+    return h;
+  }
+
+  // ---------- Configurações ----------
+  function viewCfg() {
+    const O = window.VIH_OV; if (!O) return '<p>Sobreposições indisponíveis.</p>';
+    const opt = (k, t, d) => `<label class="vih-opt"><input type="checkbox" data-cfg="${k}" ${O.cfg[k] ? 'checked' : ''}><span><b>${t}</b><small>${d}</small></span></label>`;
+    return `<h4>Sobreposições no jogo</h4>
+      ${opt('hud', 'Barra fixa (HUD)', 'Nota, poder atual → recomendado e o próximo passo. Arraste pelo ⠿.')}
+      ${opt('heroes', 'Heróis', 'Na sua equipe e na aba Heróis: % dos atributos para a função, tier, ★ recomendado, ⇄ trocar, % do poder da equipe.')}
+      ${opt('pickers', 'Seletores', 'Ao escolher item para um espaço ou herói para a equipe: quanto a equipe ganha ou perde.')}
+      ${opt('items', 'Inventário', '★ + herói onde o item deve ir, % das rolagens, "sobra".')}
+      ${opt('market', 'Mercado', '% dos atributos / rolagens, ★ meta, comparação com o seu herói e ganho para a sua equipe.')}
+      ${opt('forge', 'Forja', 'Prioridade de refino (#1, #2…), "extrair" e "sobra".')}
+      ${opt('dung', 'Masmorras', 'Em cada masmorra: chance estimada, ★ prioridade, poder para 70%.')}
+      ${opt('guild', 'Guild', 'Boss: ★ nos heróis da melhor equipe de dano. Expedição: ✓ banco / ⚠ tira da equipe.')}
+      <p class="vih-muted">Passe o mouse em qualquer selo para ver os detalhes. As escolhas ficam salvas neste navegador.</p>`;
+  }
+  root.addEventListener('change', (e) => { const k = e.target && e.target.dataset && e.target.dataset.cfg; if (k && window.VIH_OV) VIH_OV.setCfg(k, e.target.checked); });
+  window.addEventListener('vih-open', () => refresh(true));
+
+  function render() {
+    if (!last) return;
+    $('#vih-grade').textContent = last.grade; $('#vih-grade').className = 'vih-g' + last.grade;
+    const V = { team: viewTeam, moves: viewMoves, store: viewStore, forge: viewForge, dung: viewDung, guild: viewGuild, meta: viewMeta, roster: viewRoster, cfg: viewCfg };
+    $('#vih-body').innerHTML = V[tab]();
+  }
+
+  setInterval(() => refresh(false), 15000);
+  setTimeout(() => refresh(true), 3000);
+})();
