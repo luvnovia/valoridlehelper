@@ -1,82 +1,110 @@
-// Valor Idle Helper: painel sobreposto. Lê o save do localStorage (só leitura) e mostra recomendações.
-/* global VIH, VIH2, VIH3 */
+// Valor Idle Helper: painel sobreposto, recomendações e simulação sob demanda.
+/* global VIH, VIH2, VIH3, VIH_SAVE, VIH_SIM_PANEL, VIH_LAYOUT */
 (function () {
   'use strict';
   if (window.__vihLoaded) return; window.__vihLoaded = true;
   const D = VIH.D;
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const fmt = (n) => (n >= 1000 ? (n / 1000).toFixed(2).replace('.', ',') + 'K' : Math.round(n).toString());
+  const fmt = VIH.formatPower;
   const ROLE_ICON = { tank: '🛡️', dps: '⚔️', healer: '✚', buffer: '✦' };
   const ROLE_PT = { tank: 'Tanque', dps: 'DPS', healer: 'Curandeiro', buffer: 'Buffer' };
 
-  function readSave() {
-    const key = Object.keys(localStorage).find((k) => k.startsWith('valor-idle-save-v1'));
-    if (!key) return null;
-    try { const s = JSON.parse(localStorage.getItem(key)); return s && Array.isArray(s.heroes) ? s : null; } catch (e) { return null; }
-  }
-
   // ---------- DOM ----------
   const root = document.createElement('div'); root.id = 'vih-root';
+  const launcherSource = typeof chrome !== 'undefined' && chrome.runtime?.getURL
+    ? chrome.runtime.getURL('assets/helper-compass.png') : new URL('assets/helper-compass.png', document.currentScript.src).href;
   root.innerHTML = `
-    <button id="vih-toggle" title="Valor Idle Helper">VI<span>ajuda</span></button>
+    <button id="vih-toggle" title="Abrir Valor Idle Helper · arraste para mover" aria-label="Valor Idle Helper" aria-controls="vih-panel" aria-expanded="false"><img draggable="false" alt="" src="${esc(launcherSource)}"></button>
     <aside id="vih-panel" hidden>
-      <header><b>Valor Idle Helper</b><span id="vih-grade"></span><button id="vih-refresh" title="Ler o save de novo">↻</button><button id="vih-close" title="Fechar">×</button></header>
-      <nav><button data-tab="team" class="on">Sua equipe</button><button data-tab="moves">Mudanças</button><button data-tab="store">Mercado</button><button data-tab="forge">Forja</button><button data-tab="dung">Masmorras</button><button data-tab="guild">Guild</button><button data-tab="meta">Meta</button><button data-tab="roster">Heróis</button><button data-tab="cfg" title="Configurações">⚙</button></nav>
+      <header tabindex="0" aria-label="Mover o painel" title="Arraste para mover o painel"><span class="vih-panel-grip" aria-hidden="true">⠿</span><b>Valor Idle Helper</b><span id="vih-grade"></span><button id="vih-refresh" title="Ler o save de novo">↻</button><button id="vih-close" title="Fechar">×</button></header>
+      <nav><button data-tab="team" class="on">Sua equipe</button><button data-tab="moves">Mudanças</button><button data-tab="sim">Simulação</button><button data-tab="store">Mercado</button><button data-tab="forge">Forja</button><button data-tab="dung">Masmorras</button><button data-tab="guild">Guild</button><button data-tab="meta">Meta</button><button data-tab="roster">Heróis</button><button data-tab="cfg" title="Configurações">⚙</button></nav>
       <section id="vih-body"><p class="vih-muted">Abra o jogo e entre na sua conta; o helper lê o seu save sozinho.</p></section>
-      <footer>Só leitura: nunca clica nem altera o seu save. As recomendações vêm de lutas simuladas no motor do próprio jogo (v${esc(D.version)}).</footer>
+      <footer>
+        <button type="button" data-vih-resize="left" aria-label="Redimensionar pelo canto esquerdo" title="Arraste para redimensionar. Use as setas para ajustar ou Home para restaurar."></button>
+        As simulações usam uma cópia do save. Aplicar um plano exige confirmação.
+        <button type="button" data-vih-resize="right" aria-label="Redimensionar pelo canto direito" title="Arraste para redimensionar. Use as setas para ajustar ou Home para restaurar."></button>
+      </footer>
     </aside>`;
   document.documentElement.appendChild(root);
   const $ = (s) => root.querySelector(s);
   let tab = 'team', last = null, lastKey = '';
-
-  $('#vih-toggle').onclick = () => { $('#vih-panel').hidden = !$('#vih-panel').hidden; if (!$('#vih-panel').hidden) refresh(true); };
-  $('#vih-close').onclick = () => ($('#vih-panel').hidden = true);
+  let movesMode = localStorage.getItem('vih-moves-mode') === 'all' ? 'all' : 'free';
+  const panel = $('#vih-panel');
+  const toggle = $('#vih-toggle');
+  const dragPanel = VIH_LAYOUT.movable(panel, panel.querySelector('header'), 'vih-panel-position');
+  VIH_LAYOUT.resizable(panel, panel.querySelectorAll('[data-vih-resize]'), 'vih-panel-size', dragPanel);
+  VIH_LAYOUT.movable(toggle, toggle, 'vih-launcher-position').restore();
+  const simulation = VIH_SIM_PANEL.create({ hide: () => showPanel(false), refresh: () => refresh(true) });
+  function showPanel(visible) {
+    panel.hidden = !visible;
+    toggle.setAttribute('aria-expanded', String(visible));
+    if (visible) { refresh(true); dragPanel.restore(); }
+  }
+  toggle.onclick = () => showPanel(panel.hidden);
+  $('#vih-close').onclick = () => showPanel(false);
   $('#vih-refresh').onclick = () => refresh(true);
   root.querySelectorAll('nav button').forEach((b) => (b.onclick = () => { tab = b.dataset.tab; root.querySelectorAll('nav button').forEach((x) => x.classList.toggle('on', x === b)); render(); }));
 
   function refresh(force) {
-    const s = readSave(); if (!s) { $('#vih-body').innerHTML = '<p class="vih-muted">Nenhum save encontrado ainda. Entre na conta e jogue alguns segundos.</p>'; return; }
-    const key = JSON.stringify([s.party, s.heroes.map((h) => [h.id, h.lv, h.ab, h.eq]), s.items.length]);
+    const snapshot = VIH_SAVE.read();
+    if (!snapshot) { $('#vih-body').innerHTML = '<p class="vih-muted">Nenhum save encontrado ainda. Entre na conta e jogue alguns segundos.</p>'; return; }
+    const s = snapshot.save;
+    const key = `${snapshot.key}:${VIH_SAVE.signature(s)}`;
     if (!force && key === lastKey) return;
     lastKey = key;
     try { last = VIH.analyze(s); last.save = s; } catch (e) { $('#vih-body').innerHTML = `<p class="vih-bad">Não deu para analisar este save (${esc(e.message)}). O jogo pode ter sido atualizado.</p>`; return; }
-    render(); if (window.VIH_OV) VIH_OV.update(last);
+    render(); if (window.VIH_OV) VIH_OV.update(last, movesMode);
   }
 
   // ---------- telas ----------
-  function heroCard(h, eq, extra) {
+  function heroCard(h, eq, abilities = h.ab) {
     const i = last.heroInfo(h, eq);
     const sets = i.sets.filter((s) => s.n >= 2).map((s) => `<span class="vih-set ${s.tier ? 'on' : ''}">${esc(D.SETS[s.k].n)} ${s.n}/6</span>`).join('');
-    const ag = D.AGENTS[h.a], sk = h.ab.map((x) => ag.abil[x] && ag.abil[x].n).join(' + ');
+    const ag = D.AGENTS[h.a], sk = abilities.map((x) => ag.abil[x] && ag.abil[x].n).join(' + ');
     return `<div class="vih-hero" style="--rc:${i.rar.color}">
       <div class="vih-hn"><span>${ROLE_ICON[i.role]}</span><b>${esc(i.name)}</b><em>${esc(i.rar.name)} · Nv ${h.lv}</em><strong>${fmt(i.power)}</strong></div>
       <div class="vih-hs">Vida ${fmt(i.maxHp)} · DPS ${fmt(i.dps)} · Redução ${(i.dr * 100).toFixed(0)}% · Crítico ${(i.critC * 100).toFixed(0)}%${i.role === 'buffer' ? ` · Buff ×${i.supF.toFixed(2).replace('.', ',')}` : ''}</div>
-      <div class="vih-hk">${esc(sk)}</div>${sets ? `<div>${sets}</div>` : ''}${extra || ''}</div>`;
+      <div class="vih-hk">${esc(sk)}</div>${sets ? `<div>${sets}</div>` : ''}</div>`;
+  }
+
+  function powerLine(preview) {
+    const current = fmt(last.curPower);
+    const delta = last.curPower ? Math.round((preview.power / last.curPower - 1) * 1000) / 10 : 0;
+    const change = delta ? ` (${delta > 0 ? '+' : ''}${String(delta).replace('.', ',')}%)` : '';
+    const result = preview.moves.length ? ` agora → <b>${fmt(preview.power)}</b> com todas as trocas${change}` : ' · sem trocas sugeridas';
+    return `Poder estimado · ${preview.label}<br><b>${current}</b>${result}`;
   }
 
   function viewTeam() {
     const a = last;
     const pct = Math.round(a.ratio * 100);
     let h = `<div class="vih-sum"><div class="vih-big vih-g${a.grade}">${a.grade}</div><div>
-      <b>Sua equipe está em ${pct}% do melhor que os seus heróis conseguem.</b><br>
-      Poder agora <b>${fmt(a.curPower)}</b> → recomendado <b>${fmt(a.recPower)}</b>${a.recPower > a.curPower ? ` (+${Math.round((a.recPower / a.curPower - 1) * 100)}%)` : ''}.
+      <b>Placar interno · ${pct}% da melhor build encontrada</b><br>
+      ${powerLine(VIH.movePreview(a, movesMode))}
       <br><small>Fase ${a.save.prog ? a.save.prog.cur + 1 : '?'} · fronteira ${a.save.prog ? a.save.prog.max + 1 : '?'}</small></div></div>`;
-    if (a.future && a.future.length) h += `<h4>Upgrades futuros (subir de nível primeiro)</h4><ul class="vih-notes">${a.future.map((f) => `<li><b>${esc(f.hero)}</b> <span style="color:${D.RAR[f.r].color}">${D.RAR[f.r].name}</span> Nv ${f.lv}: vira upgrade perto do Nv ${f.needLv}+.</li>`).join('')}</ul><p class="vih-muted">Com esses heróis no nível da equipe, ela fica ~${Math.round(a.future[0].gain * 100)}% melhor. Antes disso deixam a equipe mais fraca: heróis de nível baixo morrem rápido e os buffs somem (simulado com a sua conta).</p>`;
-    if (a.notes.length) h += `<h4>Ajustes rápidos</h4><ul class="vih-notes">${a.notes.map((n) => `<li class="k-${n.kind}"><b>${esc(n.hero)}</b> ${esc(n.text)}</li>`).join('')}</ul>`;
+    if (a.future && a.future.length) h += `<h4>Upgrades futuros (subir de nível primeiro)</h4><ul class="vih-notes">${a.future.map((f) => `<li><b>${esc(f.hero)}</b> <span style="color:${D.RAR[f.r].color}">${D.RAR[f.r].name}</span> Nv ${f.lv}: reavalie perto do Nv ${f.needLv}+.</li>`).join('')}</ul><p class="vih-muted">No nível mediano da equipe, o Helper estima +${Math.round(a.future[0].gain * 100)}% no placar interno.</p>`;
+    if (a.notes.length) h += `<h4>Dicas de meta</h4><p class="vih-muted">Referências por função e raridade. Veja as trocas para o seu inventário na aba Mudanças.</p><ul class="vih-notes">${a.notes.map((n) => `<li class="k-${n.kind}"><b>${esc(n.hero)}</b> ${esc(n.text)}</li>`).join('')}</ul>`;
     h += '<h4>Equipe atual</h4>' + a.cur.map((x) => heroCard(x, x.eq)).join('');
     return h;
   }
 
-  let movesMode = localStorage.getItem('vih-moves-mode') || 'free';
-  root.addEventListener('click', (e) => { const m = e.target.closest && e.target.closest('[data-vih-mode]'); if (m) { movesMode = m.dataset.vihMode; localStorage.setItem('vih-moves-mode', movesMode); render(); } });
+  root.addEventListener('click', (e) => {
+    const mode = e.target.closest?.('[data-vih-mode]')?.dataset.vihMode;
+    if (!mode || mode === movesMode) return;
+    movesMode = mode;
+    localStorage.setItem('vih-moves-mode', mode);
+    window.VIH_OV?.setMovesMode(mode);
+    render();
+  });
   function viewMoves() {
     const a = last, b = a.best;
-    const sw = `<div class="vih-sw"><button data-vih-mode="free" class="${movesMode === 'free' ? 'on' : ''}">Só itens livres<small>sem tirar de ninguém da equipe</small></button><button data-vih-mode="all" class="${movesMode === 'all' ? 'on' : ''}">Reorganizar tudo<small>máximo possível</small></button></div>`;
+    const sw = `<div class="vih-sw"><button data-vih-mode="free" class="${movesMode === 'free' ? 'on' : ''}">Só itens livres<small>sem tirar de ninguém da equipe</small></button><button data-vih-mode="all" class="${movesMode === 'all' ? 'on' : ''}">Reorganizar tudo<small>equipe, itens e habilidades</small></button></div>
+      <p>${powerLine(VIH.movePreview(a, movesMode))}</p>`;
     if (movesMode === 'free') {
       const f = a.free;
       let h = sw + `<p class="vih-muted">Melhor item para cada herói da equipe usando só itens <b>soltos no inventário</b> ou de <b>heróis da reserva</b>, sem desequipar nenhum outro herói da equipe. Conjuntos contam.</p>`;
       if (!f.moves.length) return h + '<p class="vih-good">Cada herói já está com o melhor item livre em cada espaço ✓</p>';
-      h += `<p class="vih-good"><b>${f.moves.length} troca(s) · equipe ${f.gain >= 0 ? '+' : ''}${(f.gain * 100).toFixed(1).replace('.', ',')}%</b> no placar.</p>`;
+      h += `<p class="vih-good"><b>${f.moves.length} troca(s) · ${f.gain >= 0 ? '+' : ''}${(f.gain * 100).toFixed(1).replace('.', ',')}% no placar interno</b>.</p>`;
       for (const ph of f.perHero) {
         const list = f.moves.filter((m) => m.heroId === ph.id); if (!list.length) continue;
         h += `<h4>${esc(ph.hero)} · poder ${fmt(ph.before)} → ${fmt(ph.after)}</h4><ol class="vih-moves">${list.map((m) => `<li>${esc(m.text.replace(ph.hero + ' · ', ''))}</li>`).join('')}</ol>`;
@@ -92,7 +120,7 @@
       const list = a.moves.filter((m) => m.type === g); if (!list.length) continue;
       h += `<h4>${groups[g]} (${list.length})</h4><ol class="vih-moves">${list.map((m) => `<li>${esc(m.text)}</li>`).join('')}</ol>`;
     }
-    h += '<h4>Resultado</h4>' + b.team.map((x, i) => heroCard(x, b.asg[i])).join('');
+    h += '<h4>Prévia da equipe</h4>' + b.team.map((x, i) => heroCard(x, b.asg[i], b.skills[i])).join('');
     h += '<p class="vih-warn">Depois não aperte "Equipar melhores itens" nem "Montar melhor equipe" no jogo: eles ignoram os bônus de conjunto e desfazem tudo isso.</p>';
     return h;
   }
@@ -242,7 +270,7 @@
     const O = window.VIH_OV; if (!O) return '<p>Sobreposições indisponíveis.</p>';
     const opt = (k, t, d) => `<label class="vih-opt"><input type="checkbox" data-cfg="${k}" ${O.cfg[k] ? 'checked' : ''}><span><b>${t}</b><small>${d}</small></span></label>`;
     return `<h4>Sobreposições no jogo</h4>
-      ${opt('hud', 'Barra fixa (HUD)', 'Nota, poder atual → recomendado e o próximo passo. Arraste pelo ⠿.')}
+      ${opt('hud', 'Barra fixa (HUD)', 'Nota do placar interno e prévia do modo selecionado em Mudanças. Arraste pelo ⠿.')}
       ${opt('heroes', 'Heróis', 'Na sua equipe e na aba Heróis: % dos atributos para a função, tier, ★ recomendado, ⇄ trocar, % do poder da equipe.')}
       ${opt('pickers', 'Seletores', 'Ao escolher item para um espaço ou herói para a equipe: quanto a equipe ganha ou perde.')}
       ${opt('items', 'Inventário', '★ + herói onde o item deve ir, % das rolagens, "sobra".')}
@@ -253,13 +281,22 @@
       <p class="vih-muted">Passe o mouse em qualquer selo para ver os detalhes. As escolhas ficam salvas neste navegador.</p>`;
   }
   root.addEventListener('change', (e) => { const k = e.target && e.target.dataset && e.target.dataset.cfg; if (k && window.VIH_OV) VIH_OV.setCfg(k, e.target.checked); });
-  window.addEventListener('vih-open', () => refresh(true));
+  window.addEventListener('vih-open', () => showPanel(true));
 
   function render() {
     if (!last) return;
     $('#vih-grade').textContent = last.grade; $('#vih-grade').className = 'vih-g' + last.grade;
+    panel.classList.toggle('vih-wide', tab === 'sim');
+    if (tab === 'sim') {
+      simulation.updateSelects(last.save);
+      const body = $('#vih-body');
+      if (simulation.node.parentNode !== body) body.replaceChildren(simulation.node);
+      dragPanel.restore();
+      return;
+    }
     const V = { team: viewTeam, moves: viewMoves, store: viewStore, forge: viewForge, dung: viewDung, guild: viewGuild, meta: viewMeta, roster: viewRoster, cfg: viewCfg };
     $('#vih-body').innerHTML = V[tab]();
+    dragPanel.restore();
   }
 
   setInterval(() => refresh(false), 15000);

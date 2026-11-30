@@ -20,16 +20,17 @@ Selos pequenos aparecem direto nos cards do jogo. Passe o mouse em qualquer selo
 | **Guild: Boss** | ★ nos heróis da melhor equipe de dano para o Boss da Guild |
 | **Guild: Expedição** | ✓ banco (bom para mandar), ⚠ equipe (enfraquece o mapa), ⚠ itens (leva itens da equipe recomendada) |
 
-Uma **barra fixa (HUD)** mostra a nota, poder atual → recomendado e o próximo passo; arraste pelo ⠿ e clique em **Painel** para abrir o painel completo. Cada sobreposição pode ser desligada na aba ⚙ do painel.
+Uma **barra fixa (HUD)** mostra a nota do placar interno, a prévia de poder do modo selecionado em Mudanças e a primeira troca desse modo. Arraste pelo ⠿ e clique em **Painel** para abrir o painel completo. Cada sobreposição pode ser desligada na aba ⚙ do painel.
 
 ## Painel
 
-O botão dourado **VI** (canto inferior direito) ou o **Painel** do HUD abre:
+A bússola flutuante ou o botão **Painel** do HUD abre as abas abaixo.
 
 | Aba | O que mostra |
 |---|---|
-| **Sua equipe** | Nota (S/A/B/C/D) = sua equipe em % da melhor equipe que os seus heróis conseguem montar. Poder agora × recomendado, ajustes rápidos (habilidades erradas, espaços vazios, peças de conjunto faltando, acessório errado) e um card por herói. |
-| **Mudanças** | Passo a passo até a equipe recomendada: trocas na equipe, habilidades e cada troca de equipamento ("Kael · Bota: Botas do Bastião (Épico) (tirar de Raga)"). |
+| **Sua equipe** | Nota (S/A/B/C/D) baseada no placar interno da melhor build encontrada. Poder estimado do modo selecionado em Mudanças, dicas de meta e um card por herói. |
+| **Mudanças** | Prévia e trocas manuais para o modo **Só itens livres** ou **Reorganizar tudo**, calculadas pelo placar interno. |
+| **Simulação** | Fases para XP, ouro ou baús, otimização para a fronteira, estratégia da conta, relatório da luta e comparação de heróis com o mesmo nível e equipamento. A prévia de poder usa a build escolhida na fase simulada. Após aplicar, o resultado mostra o poder estimado da equipe do save. |
 | **Mercado** | Nota de cada anúncio visível na aba Mercado do jogo (também aparece como selo em cada card). **Heróis:** *Atributos %* = o quanto os atributos de nascença chegam perto do perfeito para a função na melhor equipe (Tanque: Defesa; DPS: Ataque, Crítico, Vel. de Ataque; Curandeiro/Buffer: Suporte, Defesa). *Valor meta* também conta a raridade (Supremo = 100%) e o tier do herói. *vs o seu melhor* compara com a sua cópia, no nível dela. **Itens:** *Rolagens %* em relação à melhor rolagem possível na raridade, para qual função serve e *Para você* = quanto melhoraria a sua equipe e em qual herói. |
 | **Forja** | Melhores refinos por ganho da equipe por fragmento (com custo em ouro e chance de sucesso), itens sobrando para combinar com a chance de subir de raridade, itens refinados para extrair e peças de conjunto que faltam, com a masmorra que dropa cada espaço. |
 | **Masmorras** | Se a entrada do dia está livre, a masmorra para fazer agora, e para cada uma: próximo nível, poder recomendado, chance agora e com a equipe recomendada, poder para ~70% e prêmio (baús e ouro). Prioridade = chance × quanto a sua equipe precisa de itens daquele espaço × baús dourados. Dicas para o chefe (dano em área, fúria a 50%, 2 min). |
@@ -38,7 +39,20 @@ O botão dourado **VI** (canto inferior direito) ou o **Painel** do HUD abre:
 | **Heróis** | Todos os seus heróis por poder; ★ marca a equipe recomendada. |
 | **⚙** | Liga/desliga cada sobreposição e o HUD. |
 
-**Só leitura.** Lê o seu save do armazenamento local da página e nunca clica, altera ou envia nada. Você aplica as mudanças no jogo.
+**Simulação e aplicação.** O Helper lê o último save local e simula uma cópia num iframe isolado, utilizando os arquivos públicos de combate que a aba do jogo carregou. Só aciona os controles do jogo após você revisar e confirmar o plano. Você pode incluir a fase e o avanço automático no plano. A conferência final usa o salvamento normal do jogo.
+
+**Mover e redimensionar o painel.** Arraste o cabeçalho para mover e um dos cantos inferiores para mudar a largura e a altura. O navegador guarda o tamanho e as posições do painel e da bússola. Com foco em um controle, use as setas para mover ou redimensionar. Pressione Home em um dos cantos para restaurar o tamanho padrão.
+
+### Novidades da 1.8.1
+
+- Arraste qualquer canto inferior do painel para ajustar o tamanho. O navegador guarda a largura e a altura.
+- A barra, Sua equipe e Mudanças mostram a mesma prévia para o modo selecionado. O painel de Simulação conserva a prévia e exibe o poder estimado a partir do save após aplicar.
+
+### Novidades da 1.8
+
+- Busca de fases para XP, ouro e baús. As estimativas são de campanha e refletem as fases testadas.
+- Busca de builds com a equipe atual e itens livres ou com trocas na equipe. Conjuntos, habilidades, acessórios e capacetes são testados em luta. A validação usa 12 sementes novas e considera o HP retirado do chefe nas derrotas.
+- Análise por herói e estimativa da contribuição dos buffs aos aliados. A estratégia junta rendimento, Masmorras, Forja e alternativas do banco.
 
 ## Instalar
 
@@ -50,7 +64,7 @@ O botão dourado **VI** (canto inferior direito) ou o **Painel** do HUD abre:
 
 ## Como ele decide
 
-- **Atributos:** as fórmulas do próprio jogo (v0.9.0), então o Poder bate exatamente com o do jogo, incluindo bônus de conjunto e refino.
+- **Atributos** usam as fórmulas de poder da versão 0.9.0, incluindo bônus de conjunto e refino. O placar interno também pondera efeitos por função e composição. A simulação mede o desempenho na fase escolhida.
 - **Equipe:** monta a melhor "1 tanque · 1 DPS · 2 buffers · 1 curandeiro" e "1 tanque · 2 DPS · 1 buffer · 1 curandeiro" com os seus heróis, compara com a sua equipe atual reequipada e escolhe a melhor. Buffers só valem mais que um 2º DPS quando são Raros ou melhores com Suporte suficiente, como o simulador mostrou. Com heróis no máximo ele escolhe a melhor equipe do simulador: Kael, Raga, Elyon, Seraphine, Mirelle.
 - **Equipamento:** busca local em todos os seus itens com bônus de conjunto e efeitos pesados por função.
 - **Habilidades e conjuntos:** o melhor par e o melhor conjunto para a **raridade do seu herói** (varredura de 7 raridades). Ex.: Raga Incomum usa Velocidade Sagrada + Rajada de Luz com Sombrio ×6; Raga Épica usa Espada Sagrada + Rajada de Luz com Rúnico ×6.

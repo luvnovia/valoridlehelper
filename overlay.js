@@ -10,7 +10,7 @@ var VIH_OV = (function () {
   const pct = (p) => Math.round(p * 100) + '%';
   const sgn = (p, d = 1) => (p >= 0 ? '+' : '−') + Math.abs(p * 100).toFixed(d).replace('.', ',') + '%';
   const cls = (p) => (p >= 0.85 ? 'hi' : p >= 0.65 ? 'mid' : 'lo');
-  const fmt = (n) => (n >= 1000 ? (n / 1000).toFixed(2).replace('.', ',') + 'K' : Math.round(n).toString());
+  const fmt = VIH.formatPower;
 
   // ---------- configurações (guardadas no navegador) ----------
   const CFG_KEY = 'vih-cfg';
@@ -19,7 +19,7 @@ var VIH_OV = (function () {
   try { Object.assign(cfg, JSON.parse(localStorage.getItem(CFG_KEY) || '{}')); } catch (e) { /* padrão */ }
   const saveCfg = () => localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
 
-  let A = null, F = null, cache = null, ver = 0;
+  let A = null, F = null, cache = null, ver = 0, movesMode = 'free';
 
   // pré-calcula tudo o que os selos usam, uma vez por análise
   function prepare(a) {
@@ -204,15 +204,20 @@ var VIH_OV = (function () {
   function updateHud() {
     if (!A) return;
     const g = hud.querySelector('.vih-hud-g'); g.textContent = A.grade; g.className = 'vih-hud-g vih-g' + A.grade;
-    hud.querySelector('.vih-hud-p').innerHTML = `${fmt(A.curPower)} → <b>${fmt(A.recPower)}</b>`;
-    const next = A.moves[0] || A.notes[0];
+    g.title = `Placar interno · ${pct(A.ratio)} da melhor build encontrada`;
+    const preview = VIH.movePreview(A, movesMode);
+    const power = hud.querySelector('.vih-hud-p');
+    power.innerHTML = `Est. ${fmt(A.curPower)} → <b>${fmt(preview.power)}</b>`;
+    power.title = `Poder estimado no modo ${preview.label} da aba Mudanças, após todas as trocas.`;
+    const next = preview.moves[0];
     const n = hud.querySelector('.vih-hud-n');
-    n.textContent = next ? 'Próximo: ' + (next.text || '') + (A.moves.length > 1 ? ` (+${A.moves.length - 1})` : '') : 'Equipe no ideal ✓';
-    n.title = A.moves.slice(0, 12).map((m) => '• ' + m.text).join('\n') || 'Nada para mudar';
+    n.textContent = `${preview.label} · ${next ? next.text : 'Sem trocas'}`;
+    n.title = preview.moves.slice(0, 12).map((m) => '• ' + m.text).join('\n') || 'Sem trocas neste modo';
   }
 
   return {
-    update(a) { prepare(a); updateHud(); document.querySelectorAll('[data-vih-ver]').forEach((el) => delete el.dataset.vihVer); scan(); },
+    update(a, mode) { prepare(a); movesMode = mode; updateHud(); document.querySelectorAll('[data-vih-ver]').forEach((el) => delete el.dataset.vihVer); scan(); },
+    setMovesMode(mode) { movesMode = mode; updateHud(); },
     cfg, setCfg(k, v) { cfg[k] = v; saveCfg(); placeHud(); scan(); },
   };
 })();

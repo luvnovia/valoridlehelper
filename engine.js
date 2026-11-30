@@ -19,6 +19,7 @@ var VIH = (function () {
   }
   const itemName = (it) => (DISP[it.nm] || it.nm || SLOT_NAME[it.s]) + (rfLv(it) ? ' +' + rfLv(it) : '');
   const setKeyOf = (it) => (it && it.nm && NAMES_BY_SLOT[it.s] && NAMES_BY_SLOT[it.s].includes(it.nm) ? FAM[it.nm] || '' : '');
+  const formatPower = (n) => (n >= 1000 ? (n / 1000).toFixed(2).replace('.', ',') + 'K' : Math.round(n).toString());
 
   // ---- game formulas ----
   function rfLv(it) { const v = it && it.rf; return Number.isInteger(v) && v > 0 ? Math.min(9, v) : 0; }
@@ -72,6 +73,16 @@ var VIH = (function () {
     const dps = (dmgHit / interval) * (1 + critC * (critD - 1));
     const power = dps * 2 + maxHp * 0.2 + (ag.role === 'healer' || ag.role === 'buffer' ? supP * 1.5 : 0);
     return { power, dps, maxHp, dr, critC, critD, supP, supF, mods, sets, raw };
+  }
+
+  function teamPower(team, itemMap, gear = team.map((hero) => hero.eq)) {
+    return team.reduce((sum, hero, i) => sum + calc(hero, gear[i], itemMap).power, 0);
+  }
+
+  function movePreview(analysis, mode) {
+    return mode === 'all'
+      ? { label: 'Reorganizar tudo', power: analysis.recPower, moves: analysis.moves }
+      : { label: 'Só itens livres', power: analysis.free.power, moves: analysis.free.moves };
   }
 
   // ---- how much each effect is worth, per role (calibrated against the fight simulator) ----
@@ -179,7 +190,7 @@ var VIH = (function () {
     const cur = save.party.map((id) => heroMap.get(id)).filter(Boolean);
     const curEq = cur.map((h) => Object.assign({}, h.eq));
     const curScore = cur.length ? teamScore(cur, curEq, itemMap) : 0;
-    const curPower = cur.reduce((a, h) => a + calc(h, h.eq, itemMap).power, 0);
+    const curPower = teamPower(cur, itemMap, curEq);
 
     // candidates: current team re-geared, plus the best team of each shape from your roster
     const lvs = cur.map((h) => h.lv).sort((a, b) => a - b), medLv = lvs.length ? lvs[Math.floor(lvs.length / 2)] : 0;
@@ -202,7 +213,7 @@ var VIH = (function () {
       if (!best || r.score > best.score) best = r;
       c.score = g.score;
     }
-    const recPower = best ? best.team.reduce((a, h, i) => a + calc(h, best.asg[i], itemMap).power, 0) : 0;
+    const recPower = best ? teamPower(best.team, itemMap, best.asg) : 0;
 
     // advice for the current team
     const notes = [];
@@ -225,18 +236,24 @@ var VIH = (function () {
     // concrete moves current -> recommended
     const moves = [];
     if (best) {
+      best.skills = best.team.map((hero) => {
+        const agent = D.AGENTS[hero.a];
+        const meta = metaSkills(agent.name, hero.r).map((name) => agent.abil.findIndex((ability) => ability.n === name));
+        return meta.length === 2 && meta.every((index) => index >= 0) && meta.some((index) => !hero.ab.includes(index)) ? meta : hero.ab;
+      });
       const swapsIn = best.team.filter((h) => !save.party.includes(h.id));
       const swapsOut = cur.filter((h) => !best.team.includes(h));
       swapsIn.forEach((h, i) => moves.push({ type: 'team', text: `Coloque ${D.AGENTS[h.a].name} (${D.RAR[h.r].name} Nv${h.lv}) na equipe${swapsOut[i] ? ' no lugar de ' + D.AGENTS[swapsOut[i].a].name + ' (' + D.RAR[swapsOut[i].r].name + ')' : ''}.` }));
       best.team.forEach((h, i) => {
         const ag = D.AGENTS[h.a];
         for (const sl of SLOTS) {
-          const want = best.asg[i][sl]; if (!want || h.eq[sl] === want) continue;
-          const it = itemMap.get(want), from = it.eq ? heroMap.get(it.eq) : null;
-          moves.push({ type: 'item', hero: ag.name, text: `${ag.name} · ${SLOT_NAME[sl]}: ${itemName(it)} (${D.RAR[it.r].name})${from && from.id !== h.id ? ' (tirar de ' + D.AGENTS[from.a].name + ')' : ''}` });
+          const want = best.asg[i][sl];
+          if ((h.eq[sl] || 0) === (want || 0)) continue;
+          const it = itemMap.get(want), from = it?.eq ? heroMap.get(it.eq) : null;
+          const target = it ? `${itemName(it)} (${D.RAR[it.r].name})` : 'deixar vazio';
+          moves.push({ type: 'item', hero: ag.name, text: `${ag.name} · ${SLOT_NAME[sl]}: ${target}${from && from.id !== h.id ? ' (tirar de ' + D.AGENTS[from.a].name + ')' : ''}` });
         }
-        const meta = metaSkills(ag.name, h.r), curSk = h.ab.map((x) => ag.abil[x] && ag.abil[x].n);
-        if (meta && meta.some((n) => !curSk.includes(n))) moves.push({ type: 'skill', hero: ag.name, text: `${ag.name} habilidades: ${meta.join(' + ')}` });
+        if (best.skills[i] !== h.ab) moves.push({ type: 'skill', hero: ag.name, text: `${ag.name} habilidades: ${best.skills[i].map((index) => ag.abil[index].n).join(' + ')}` });
       });
     }
     const ratio = best && best.score ? curScore / best.score : 1;
@@ -252,7 +269,7 @@ var VIH = (function () {
   // Cada herói da equipe atual só pode usar: os próprios itens, itens soltos no inventário e itens de heróis da reserva.
   // Vai herói por herói (DPS, tanque, curandeiro, buffer, como o jogo), espaço por espaço, várias voltas (conjuntos contam).
   function freeUpgrades(cur, save, itemMap, heroMap) {
-    if (!cur.length) return { moves: [], gain: 0, perHero: [] };
+    if (!cur.length) return { moves: [], gain: 0, power: 0, perHero: [], asg: [] };
     const partyIds = new Set(cur.map((h) => h.id));
     const eqs = cur.map((h) => Object.assign({}, h.eq));
     const taken = new Set(); eqs.forEach((e) => SLOTS.forEach((sl) => e[sl] && taken.add(e[sl])));
@@ -285,8 +302,8 @@ var VIH = (function () {
       const before = calc(h, h.eq, itemMap).power, after = calc(h, eqs[i], itemMap).power;
       perHero.push({ hero: ag.name, id: h.id, changes: n, before, after });
     });
-    return { moves, gain: best / base - 1, perHero, asg: eqs };
+    return { moves, gain: base ? best / base - 1 : 0, power: perHero.reduce((sum, hero) => sum + hero.after, 0), perHero, asg: eqs };
   }
 
-  return { analyze, calc, teamScore, heroParts, buffMult, META_MULT, itemName, SLOTS, SLOT_NAME, ROLE_NAME, META_SET, RING_FOR, RING_NAME, metaSkills, metaSet, metaSetText, D };
+  return { analyze, calc, teamPower, teamScore, movePreview, formatPower, heroParts, buffMult, META_MULT, itemName, SLOTS, SLOT_NAME, ROLE_NAME, META_SET, RING_FOR, RING_NAME, metaSkills, metaSet, metaSetText, D };
 })();

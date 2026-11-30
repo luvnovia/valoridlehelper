@@ -1,12 +1,13 @@
 {
   "manifest_version": 3,
   "name": "Valor Idle Helper",
-  "version": "1.7.0",
-  "description": "Ajudante estilo TFT para o Valor Idle: avalia sua equipe e recomenda equipe, itens e habilidades com base no meta testado no simulador. Só leitura.",
+  "version": "1.8.1",
+  "description": "Valor Idle Helper: sobreposições, simulação de campanha, planejamento de farm e aplicação de builds sob confirmação.",
+  "web_accessible_resources": [{"resources": ["assets/helper-compass.png"], "matches": ["https://valoridle.com.br/*"]}],
   "content_scripts": [
     {
       "matches": ["https://valoridle.com.br/*"],
-      "js": ["data.js", "engine.js", "market-forge.js", "dungeon-guild.js", "overlay.js", "ui.js"],
+      "js": ["data.js", "engine.js", "market-forge.js", "dungeon-guild.js", "save.js", "battle.js", "simulation-search.js", "apply-plan.js", "simulation-panel.js", "layout.js", "overlay.js", "ui.js"],
       "css": ["styles.css"],
       "run_at": "document_idle"
     }

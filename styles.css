@@ -2,18 +2,24 @@
 #vih-toggle { position: fixed; right: 14px; bottom: 14px; z-index: 2147483646; width: 58px; height: 58px; border-radius: 50%; border: 2px solid #ffc23d;
   background: radial-gradient(circle at 30% 30%, #3a4a6b, #141b2d); color: #ffc23d; font: 700 18px Arial; cursor: pointer; box-shadow: 0 4px 16px rgba(0,0,0,.5); line-height: 1; }
 #vih-toggle span { display: block; font-size: 9px; color: #cfd5dc; font-weight: 400; }
-#vih-panel { position: fixed; right: 14px; bottom: 82px; z-index: 2147483647; width: 420px; max-height: 78vh; display: flex; flex-direction: column;
+#vih-panel { position: fixed; right: 14px; bottom: 82px; z-index: 2147483647; display: flex; flex-direction: column;
   background: #121826; color: #e8ecf2; border: 1px solid #ffc23d; border-radius: 10px; box-shadow: 0 10px 40px rgba(0,0,0,.6); font: 13px/1.4 Arial; }
 #vih-panel[hidden] { display: none; }
 #vih-panel header { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid #2a3550; }
 #vih-panel header b { flex: 1; color: #ffc23d; font-size: 15px; }
 #vih-panel header button { background: none; border: 1px solid #3a4a6b; color: #e8ecf2; border-radius: 6px; width: 26px; height: 26px; cursor: pointer; font-size: 15px; }
 #vih-grade { font-weight: 700; padding: 2px 8px; border-radius: 6px; }
-#vih-panel nav { display: flex; border-bottom: 1px solid #2a3550; }
+#vih-panel nav { display: flex; flex: none; border-bottom: 1px solid #2a3550; }
 #vih-panel nav button { flex: 1; background: none; border: 0; color: #9aa3ad; padding: 8px 4px; cursor: pointer; font: 600 12px Arial; border-bottom: 2px solid transparent; }
 #vih-panel nav button.on { color: #ffc23d; border-bottom-color: #ffc23d; }
-#vih-body { overflow-y: auto; padding: 10px 12px; }
-#vih-panel footer { padding: 6px 12px; font-size: 10px; color: #7c8699; border-top: 1px solid #2a3550; }
+#vih-body { overflow-y: auto; padding: 10px 12px; flex: 1 1 auto; min-height: 0; }
+#vih-panel footer { position: relative; flex: none; padding: 6px 26px; font-size: 10px; color: #7c8699; border-top: 1px solid #2a3550; }
+#vih-panel button[data-vih-resize] { position: absolute; bottom: 1px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 5px; background: transparent; touch-action: none; }
+#vih-panel button[data-vih-resize]::after { content: ''; display: block; margin: 6px; width: 12px; height: 12px; background: repeating-linear-gradient(135deg, transparent 0 3px, currentColor 3px 4px); clip-path: polygon(100% 0, 100% 100%, 0 100%); }
+#vih-panel button[data-vih-resize="left"] { left: 1px; color: #9aa3ad; cursor: nesw-resize; }
+#vih-panel button[data-vih-resize="left"]::after { transform: scaleX(-1); }
+#vih-panel button[data-vih-resize="right"] { right: 1px; color: #9aa3ad; cursor: nwse-resize; }
+#vih-panel button[data-vih-resize]:is(:hover, :focus-visible) { color: #ffc23d; }
 #vih-panel h4 { margin: 12px 0 6px; color: #ffc23d; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; }
 .vih-muted { color: #9aa3ad; } .vih-good { color: #63be7b; } .vih-bad, .vih-warn { color: #ff8a7a; font-size: 12px; }
 .vih-sum { display: flex; gap: 12px; align-items: center; background: #1b2338; padding: 10px; border-radius: 8px; }
@@ -60,3 +66,27 @@
 
 .vih-sw { display: flex; gap: 6px; margin-bottom: 8px; } .vih-sw button { flex: 1; background: #1b2338; color: #cfd5dc; border: 1px solid #2a3550; border-radius: 6px; padding: 6px; cursor: pointer; font: 600 12px Arial; }
 .vih-sw button.on { border-color: #ffc23d; color: #ffc23d; } .vih-sw small { display: block; font-weight: 400; font-size: 10px; color: #9aa3ad; }
+
+#vih-toggle { display: grid; place-items: center; padding: 0; border: 0; background: transparent; box-shadow: none; cursor: grab; touch-action: none; }
+#vih-toggle img { width: 100%; height: 100%; display: block; object-fit: contain; pointer-events: none; user-select: none; filter: drop-shadow(0 3px 5px #0009); }
+#vih-toggle:active, #vih-panel header:active { cursor: grabbing; }
+#vih-panel { --vih-default-width: 460px; width: var(--vih-panel-width, min(var(--vih-default-width), calc(100vw - 28px))); max-width: calc(100vw - 8px); height: var(--vih-panel-height, auto); max-height: min(var(--vih-panel-height, 78vh), calc(100vh - 8px)); box-sizing: border-box; }
+#vih-panel.vih-wide { --vih-default-width: 620px; }
+#vih-panel header { cursor: grab; touch-action: none; user-select: none; flex: none; }
+.vih-panel-grip { color: #9aa3ad; font-size: 15px; line-height: 1; }
+.vih-sim-intro h4 { margin-top: 2px !important; }
+.vih-sim-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
+.vih-sim-form label { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: #cfd5dc; }
+.vih-simulation select, .vih-simulation button, .vih-apply-progress button { border: 1px solid #3a4a6b; border-radius: 6px; background: #1b2338; color: #e8ecf2; font: 12px/1.35 Arial; padding: 6px 8px; }
+.vih-simulation button, .vih-apply-progress button { cursor: pointer; }
+.vih-simulation button:disabled { opacity: .55; cursor: default; }
+.vih-simulation .vih-sim-primary { background: #ffc23d; color: #241800; border-color: #ffc23d; font-weight: 700; }
+.vih-sim-actions, .vih-sim-tools, .vih-sim-status { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; margin-top: 10px; }
+.vih-sim-tools, .vih-sim-status { justify-content: space-between; color: #b0bbca; font-size: 11px; }
+.vih-sim-stage { display: block; margin-top: 10px; }
+.vih-sim-compare { margin-top: 10px; padding: 7px; border: 1px solid #2a3550; border-radius: 6px; }
+.vih-sim-compare > button { margin-top: 8px; }
+.vih-simulation summary { color: #ffd25a; cursor: pointer; margin: 4px 0; }
+.vih-simulation details:not(.vih-sim-compare) { margin-top: 8px; }
+.vih-table-scroll { overflow-x: auto; }
+.vih-apply-progress { position: fixed; left: 12px; bottom: 12px; z-index: 2147483647; display: flex; gap: 12px; align-items: center; max-width: min(430px, calc(100vw - 40px)); padding: 8px 10px; border: 1px solid #ffc23d; border-radius: 8px; background: #121826; color: #e8ecf2; font: 12px/1.4 Arial; }
