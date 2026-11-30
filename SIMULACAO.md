@@ -4,6 +4,8 @@
 
 All results from the Valor Idle project (https://valoridle.com.br/, game version 0.9.0 beta), as of 2026-11-27/28.
 
+> **Update 2026-11-30:** the game added Corrupt (new Supressor role) and rebalanced several heroes. Section 13 has the new tests and the re-tuned meta that the extension (v1.9) uses. Sections 4–5 describe the pre-patch sweep.
+
 The numbers come from fights run in **the game's own combat code**. It was downloaded from the site and run offline in Node, then checked against the live game. Nothing here was guessed from the hero descriptions.
 
 **Contents**
@@ -19,6 +21,7 @@ The numbers come from fights run in **the game's own combat code**. It was downl
 10. How to re-run things
 11. Random stats (normal rolls)
 12. Limits and caveats
+13. Patch of 2026-11-30 (Corrupt and the rebalance)
 
 ---
 
@@ -606,3 +609,63 @@ Where Elyon and Seraphine are both in the best team, they could not be swapped a
 - **Ties:** results within about ±0.05 at 12 seeds are ties.
 - **What the sim doesn't cover:** chests, market prices, PvP/arena and guild-boss rewards. Dungeon and guild advice use formulas, not fights.
 - **Optimizer re-gears:** "Reorganizar tudo" in the extension beat hand gear on today's save (1.942 vs 1.209) but lost on an older save (1.393 vs 2.083). Check big re-gears with a sim run before applying them.
+
+---
+
+## 13. Patch of 2026-11-30 (Corrupt and the rebalance)
+
+The game added **Corrupt**, the first hero of the new **Supressor** role, and rebalanced several heroes. The simulator was re-run on the new code.
+
+**What changed in the code** (checked against the patch notes):
+
+| Change | Old → new |
+|---|---|
+| Raga · Corte Divino / Lâmina Certeira | damage 1.6 → 2.2 / 4.0 → 5.5, charge 2 s → 1 s |
+| Rey · Pulso do Vazio | 1.4 → 2.0, charge 2 s → 1 s |
+| Aeron · Ventania | 0.4 → 0.7 damage per second, wind-up 2 s → 0.8 s |
+| Brax · Elo de Comando | now also −15% damage taken |
+| Seraphine · Superdiamante | 20% crit → 15% crit + 20% crit damage |
+| Rúnico set | the Echo now also repeats abilities with a wind-up or a charge |
+| Roles | "Buffer" is now **Amplificador**; new role **Supressor** (1.2× HP, 0.8× damage) |
+| Not in the notes | new **Hidra** set (World Boss only, pieces +20% stats; 6 pieces: +18% boss damage, +15% crit damage, 5% lifesteal) and a daily fusion limit |
+
+**Corrupt's kit.** Passive Contaminação (each hit adds a stack; stacks amplify damage-over-time taken, scaled by rarity and Support, cap +50%). Praga Corrosiva (damage over time), Decomposição (+18% damage taken on the highest-HP enemy), Epidemia (spread), Necrose (−24% healing and −8% damage on the 3 strongest attackers), Colapso (detonates 3–5 stacks). Debuff size scales with ability power, duration with effect duration.
+
+**Corrupt on equal terms** (`corrupt-meta.js`: perfect rolls, Nv80, standard builds, 12 fights per boss, the old #1 team Mirelle + Raga + Kael + Elyon + Seraphine at its new wall). Score = sum over the two bosses (win = 1 + speed bonus, loss = boss HP removed):
+
+| Slot | Mythic: original → Corrupt | Supremo: original → Corrupt |
+|---|---|---|
+| Seraphine's | 2.03 → 1.20 | 2.39 → 1.04 |
+| Elyon's | 2.03 → 1.05 | 2.39 → 1.39 |
+| Raga's | 2.03 → 1.18 | 2.39 → 1.52 |
+
+At Mythic he also scored below Rey and Aeron as a substitute in every slot. His best pair is **Decomposição + Necrose** (the game's default is Praga Corrosiva + Decomposição) and his best set is **Bastião** (he is fragile).
+
+**Corrupt in a real account** (`corrupt-test.js`, the author's team at Nv122–127, boss 549/559, he wears the gear of the hero he replaces). Team score 1.75. Best slot was Elyon's: perfect Mythic 1.54, median of 12 random Mythic rolls 1.29, Legendary median 1.14. **0 of 24 rolls beat the team.**
+
+**Did the patch change the meta?** The pre-patch tuned team of every rarity was fought on the old and the new code at the same bosses (12 seeds). The results are identical at Common, Uncommon, Rare, Epic and Supremo and within noise at Legendary and Mythic. The reason: the meta Raga's best pair (Velocidade or Espada Sagrada + Rajada de Luz) uses neither buffed skill; Lâmina Certeira + Rajada de Luz is close behind. The walls of the tuned teams are the same before and after the patch (Supremo 609, Mythic 519, Legendary 469, Epic 409, Rare 339, Uncommon 259, Common 169 at Nv80).
+
+**Re-tune** (`meta-patch.js` + `skills-validate.js`): every hero's 10 skill pairs ranked with 4 fights, then the top 3 plus the old best re-tested with 12 fights per boss; the leading teams re-ranked with the validated skills; sets of the winning team re-tuned (6 full sets, then 4 + 2 mixes on the best one). The extension (v1.9) reads these results.
+
+**Re-tuned meta after the patch** (Nv80, perfect rolls, standard builds; Hidra not included):
+
+| Rarity | Wall (Nv80) | Best team | Skills and sets |
+|---|---|---|---|
+| Common | 169 | Mirelle + Raga + Rey + Kael + Seraphine | Mirelle: Seiva Vital + Bosque Curativo · sagrado 6<br>Raga: Velocidade Sagrada + Rajada de Luz · sagrado 6<br>Rey: Fome Sombria + Execução · sagrado 6<br>Kael: Pele de Rocha + Abalo Sísmico · bastiao 6<br>Seraphine: Cristais Raros + Nevasca · sagrado 6 |
+| Uncommon | 259 | Mirelle + Raga + Aeron + Kael + Elyon | Mirelle: Seiva Vital + Bosque Curativo · sagrado 6<br>Raga: Velocidade Sagrada + Rajada de Luz · sagrado 6<br>Aeron: Dono do Vento + Ventos Cortantes · alado 4 + sombrio 2<br>Kael: Pele de Rocha + Abalo Sísmico · bastiao 6<br>Elyon: Futuro Previsível + Caminhos do Destino · sagrado 6 |
+| Rare | 339 | Mirelle + Raga + Rey + Kael + Elyon | Mirelle: Seiva Vital + Bosque Curativo · sagrado 6<br>Raga: Velocidade Sagrada + Rajada de Luz · sombrio 6<br>Rey: Fome Sombria + Execução · sombrio 6<br>Kael: Pele de Rocha + Abalo Sísmico · bastiao 6<br>Elyon: Futuro Previsível + Caminhos do Destino · sagrado 6 |
+| Epic | 409 | Mirelle + Raga + Rey + Kael + Elyon | Mirelle: Seiva Vital + Bosque Curativo · runico 4 + sagrado 2<br>Raga: Espada Sagrada + Rajada de Luz · runico 6<br>Rey: Fome Sombria + Frenesi · alado 6<br>Kael: Pele de Rocha + Abalo Sísmico · bastiao 6<br>Elyon: Futuro Previsível + Caminhos do Destino · runico 6 |
+| Legendary | 469 | Mirelle + Raga + Kael + Elyon + Seraphine | Mirelle: Seiva Vital + Bosque Curativo · runico 4 + sagrado 2<br>Raga: Espada Sagrada + Rajada de Luz · sombrio 6<br>Kael: Pele de Rocha + Tremor Compartilhado · bastiao 6<br>Elyon: Futuro Previsível + Caminhos do Destino · runico 6<br>Seraphine: Cristais Raros + Nevasca · runico 6 |
+| Mythic | 519 | Mirelle + Raga + Kael + Elyon + Seraphine | Mirelle: Seiva Vital + Bosque Curativo · runico 6<br>Raga: Velocidade Sagrada + Rajada de Luz · sombrio 6<br>Kael: Pele de Rocha + Escudo de Placas · bastiao 6<br>Elyon: Futuro Previsível + Caminhos do Destino · runico 6<br>Seraphine: Cristais Raros + Nevasca · runico 6 |
+| Supremo | 609 | Mirelle + Raga + Kael + Elyon + Seraphine | Mirelle: Bosque Curativo + Casca de Carvalho · sagrado 6<br>Raga: Espada Sagrada + Rajada de Luz · runico 6<br>Kael: Pele de Rocha + Escudo de Placas · bastiao 6<br>Elyon: Futuro Previsível + Caminhos do Destino · sagrado 6<br>Seraphine: Cristais Raros + Nevasca · runico 4 + alado 2 |
+
+**What changed against the pre-patch tuning:**
+
+- Common: team Mirelle+Raga+Kael+Elyon+Seraphine → Mirelle+Raga+Rey+Kael+Seraphine; Raga skills Espada Sagrada + Rajada de Luz → Velocidade Sagrada + Rajada de Luz
+- Uncommon: Raga set sombrio 6 → sagrado 6
+- Rare: Kael set bastiao 4 + andarilho 2 → bastiao 6
+- Epic: team Mirelle+Raga+Rey+Thorum+Elyon → Mirelle+Raga+Rey+Kael+Elyon; Mirelle set sagrado 6 → runico 4 + sagrado 2
+- Legendary: team Mirelle+Raga+Thorum+Elyon+Seraphine → Mirelle+Raga+Kael+Elyon+Seraphine
+- Mythic: Raga set sombrio 4 + bastiao 2 → sombrio 6; Elyon set runico 4 + andarilho 2 → runico 6
+- Supremo: Mirelle skills Raízes Libertas + Casca de Carvalho → Bosque Curativo + Casca de Carvalho; Kael skills Pele de Rocha + Abalo Sísmico → Pele de Rocha + Escudo de Placas
+

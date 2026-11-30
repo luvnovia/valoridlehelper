@@ -90,3 +90,23 @@
 .vih-simulation details:not(.vih-sim-compare) { margin-top: 8px; }
 .vih-table-scroll { overflow-x: auto; }
 .vih-apply-progress { position: fixed; left: 12px; bottom: 12px; z-index: 2147483647; display: flex; gap: 12px; align-items: center; max-width: min(430px, calc(100vw - 40px)); padding: 8px 10px; border: 1px solid #ffc23d; border-radius: 8px; background: #121826; color: #e8ecf2; font: 12px/1.4 Arial; }
+/* 1.9: "O que fazer agora" checklist on the first tab */
+.vih-todo { background: #141b2c; border: 1px solid #2a3550; border-radius: 8px; padding: 8px 10px; margin: 10px 0; }
+.vih-todo h4 { margin: 0 0 6px; }
+.vih-todo ol { list-style: none; margin: 0; padding: 0; }
+.vih-todo li { display: flex; gap: 8px; align-items: flex-start; padding: 6px 0; border-top: 1px solid #222b40; }
+.vih-todo li:first-child { border-top: 0; }
+.vih-todo li > div { flex: 1; line-height: 1.35; }
+.vih-todo li small { display: block; color: #9aa3ad; margin-top: 3px; }
+.vih-todo-k { flex: 0 0 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 12px; color: #0b1020; background: #9aa3ad; }
+.vih-todo li.k-urgent .vih-todo-k { background: #ff8a7a; } .vih-todo li.k-gain .vih-todo-k { background: #63be7b; }
+.vih-todo li.k-tip .vih-todo-k { background: #ffc23d; } .vih-todo li.k-info .vih-todo-k { background: #6fb3ff; }
+.vih-todo button { flex: 0 0 auto; background: #2a3550; color: #e8ecf2; border: 1px solid #3a4870; border-radius: 6px; padding: 3px 8px; font-size: 11px; cursor: pointer; white-space: nowrap; }
+.vih-todo button:hover { background: #34426a; }
+.vih-todo-ok { color: #63be7b; }
+.vih-more { margin: 8px 0; } .vih-more summary { cursor: pointer; color: #ffc23d; font-weight: 700; }
+.vih-patch { background: #1b2338; border-left: 3px solid #a46bff; border-radius: 6px; padding: 8px 10px; margin: 8px 0; }
+.vih-patch ul { margin: 4px 0 0; padding-left: 18px; } .vih-patch li { margin: 2px 0; }
+.vih-todo button.vih-armed { background: #7a5a12; border-color: #ffc23d; color: #fff; }
+.vih-todo small[data-vih-act-msg]:empty { display: none; }
+.vih-todo small[data-vih-act-msg] { color: #ffc23d; }

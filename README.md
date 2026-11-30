@@ -28,20 +28,30 @@ A bússola flutuante ou o botão **Painel** do HUD abre as abas abaixo.
 
 | Aba | O que mostra |
 |---|---|
-| **Sua equipe** | Nota (S/A/B/C/D) baseada no placar interno da melhor build encontrada. Poder estimado do modo selecionado em Mudanças, dicas de meta e um card por herói. |
+| **Sua equipe** | Abre com **O que fazer agora**: uma lista curta do que mais importa (habilidades erradas, trocas de item grátis, troca de herói, equipe empacada num chefe, baús e masmorra do dia), cada linha com um botão que leva à aba certa. As habilidades dá para trocar ali mesmo com **Aplicar** (pede confirmação). Depois: a nota da equipe em palavras, o poder estimado, dicas por herói e um card por herói. |
 | **Mudanças** | Prévia e trocas manuais para o modo **Só itens livres** ou **Reorganizar tudo**, calculadas pelo placar interno. |
 | **Simulação** | Fases para XP, ouro ou baús, otimização para a fronteira, estratégia da conta, relatório da luta e comparação de heróis com o mesmo nível e equipamento. A prévia de poder usa a build escolhida na fase simulada. Após aplicar, o resultado mostra o poder estimado da equipe do save. |
-| **Mercado** | Nota de cada anúncio visível na aba Mercado do jogo (também aparece como selo em cada card). **Heróis:** *Atributos %* = o quanto os atributos de nascença chegam perto do perfeito para a função na melhor equipe (Tanque: Defesa; DPS: Ataque, Crítico, Vel. de Ataque; Curandeiro/Buffer: Suporte, Defesa). *Valor meta* também conta a raridade (Supremo = 100%) e o tier do herói. *vs o seu melhor* compara com a sua cópia, no nível dela. **Itens:** *Rolagens %* em relação à melhor rolagem possível na raridade, para qual função serve e *Para você* = quanto melhoraria a sua equipe e em qual herói. |
+| **Mercado** | Nota de cada anúncio visível na aba Mercado do jogo (também aparece como selo em cada card). **Heróis:** *Atributos %* = o quanto os atributos de nascença chegam perto do perfeito para a função na melhor equipe (Tanque: Defesa; DPS: Ataque, Crítico, Vel. de Ataque; Curandeiro/Amplificador: Suporte, Defesa; Supressor: Suporte, Ataque). *Valor meta* também conta a raridade (Supremo = 100%) e o tier do herói. *vs o seu melhor* compara com a sua cópia, no nível dela. **Itens:** *Rolagens %* em relação à melhor rolagem possível na raridade, para qual função serve e *Para você* = quanto melhoraria a sua equipe e em qual herói. |
 | **Forja** | Melhores refinos por ganho da equipe por fragmento (com custo em ouro e chance de sucesso), itens sobrando para combinar com a chance de subir de raridade, itens refinados para extrair e peças de conjunto que faltam, com a masmorra que dropa cada espaço. |
 | **Masmorras** | Se a entrada do dia está livre, a masmorra para fazer agora, e para cada uma: próximo nível, poder recomendado, chance agora e com a equipe recomendada, poder para ~70% e prêmio (baús e ouro). Prioridade = chance × quanto a sua equipe precisa de itens daquele espaço × baús dourados. Dicas para o chefe (dano em área, fúria a 50%, 2 min). |
-| **Guild** | Melhor equipe para o Boss da Guild (só dano conta; 2 DPS + 2 buffers costuma ganhar) e quanto a sua equipe do Boss rende em relação a ela; prêmios por posição. Expedições: exigido de cada uma, chance se os 5 membros forem como o seu melhor herói do banco, qual entrar, quem mandar (com aviso se leva itens da equipe recomendada). Missões diárias e quais habilidades da guild pedir. |
-| **Meta** | Melhor equipe **para cada raridade** (Comum → Supremo) com habilidades e conjuntos ajustados, onde gastar raridade primeiro (DPS → tanque → Seraphine/curandeiro → Elyon), a melhor mistura de raridades por orçamento, as tabelas raridade do herói × raridade do equipamento e nível × raridade, e as regras que o simulador provou. |
+| **Guild** | Melhor equipe para o Boss da Guild (só dano conta; 2 DPS + 2 amplificadores costuma ganhar) e quanto a sua equipe do Boss rende em relação a ela; prêmios por posição. Expedições: exigido de cada uma, chance se os 5 membros forem como o seu melhor herói do banco, qual entrar, quem mandar (com aviso se leva itens da equipe recomendada). Missões diárias e quais habilidades da guild pedir. |
+| **Meta** | O que o patch de 30/11 mudou (com o veredito do Corrupt) e a melhor equipe **para cada raridade** (Comum → Supremo), simulada de novo no código novo, com habilidades e conjuntos ajustados, onde gastar raridade primeiro (DPS → tanque → Seraphine/curandeiro → Elyon), a melhor mistura de raridades por orçamento, as tabelas raridade do herói × raridade do equipamento e nível × raridade, e as regras que o simulador provou. |
 | **Heróis** | Todos os seus heróis por poder; ★ marca a equipe recomendada. |
 | **⚙** | Liga/desliga cada sobreposição e o HUD. |
 
 **Simulação e aplicação.** O Helper lê o último save local e simula uma cópia num iframe isolado, utilizando os arquivos públicos de combate que a aba do jogo carregou. Só aciona os controles do jogo após você revisar e confirmar o plano. Você pode incluir a fase e o avanço automático no plano. A conferência final usa o salvamento normal do jogo.
 
 **Mover e redimensionar o painel.** Arraste o cabeçalho para mover e um dos cantos inferiores para mudar a largura e a altura. O navegador guarda o tamanho e as posições do painel e da bússola. Com foco em um controle, use as setas para mover ou redimensionar. Pressione Home em um dos cantos para restaurar o tamanho padrão.
+
+### Novidades da 1.9
+
+- **Patch de 30/11:** o Helper conhece o **Corrupt** e a função nova **Supressor**, e usa os nomes novos do jogo (Buffer agora é **Amplificador**).
+- **Habilidades e conjuntos simulados de novo** para todos os heróis nas 7 raridades, no código do patch (buffs de Raga, Rey, Aeron, Brax, Seraphine e do conjunto Rúnico).
+- **Corrupt:** não entrou na melhor equipe de nenhuma raridade. Em Mítico e Supremo rendeu 50–65% do herói que substitui (Tier C); em Épico chegou perto (2º lugar). O Helper explica isso na aba Sua equipe. Se usar: Decomposição + Necrose (Epidemia no lugar de Necrose em Mítico), conjunto Bastião.
+- **Seraphine:** o Superdiamante novo entrou no melhor par dela de Incomum a Épico. A aba Meta mostra o par certo para cada raridade.
+- **O que fazer agora** na primeira aba, com botões para a aba certa e **Aplicar** para trocar as habilidades.
+- **Empacado num chefe?** O Helper avisa quando a equipe perdeu e está "Treinando": farmar o chefe mais alto que você vence rende Baú Dourado (70%, 1 a cada 15 min), Vermelho (10%, 1 a cada 2 h) e fragmentos; parado num chefe você não ganha nada disso.
+- Se o jogo lançar um herói que o Helper ainda não conhece, o painel continua funcionando e avisa para atualizar.
 
 ### Novidades da 1.8.1
 
@@ -64,10 +74,10 @@ A bússola flutuante ou o botão **Painel** do HUD abre as abas abaixo.
 
 ## Como ele decide
 
-- **Atributos** usam as fórmulas de poder da versão 0.9.0, incluindo bônus de conjunto e refino. O placar interno também pondera efeitos por função e composição. A simulação mede o desempenho na fase escolhida.
-- **Equipe:** monta a melhor "1 tanque · 1 DPS · 2 buffers · 1 curandeiro" e "1 tanque · 2 DPS · 1 buffer · 1 curandeiro" com os seus heróis, compara com a sua equipe atual reequipada e escolhe a melhor. Buffers só valem mais que um 2º DPS quando são Raros ou melhores com Suporte suficiente, como o simulador mostrou. Com heróis no máximo ele escolhe a melhor equipe do simulador: Kael, Raga, Elyon, Seraphine, Mirelle.
+- **Atributos** usam as fórmulas de poder do jogo (patch de 30/11), incluindo bônus de conjunto e refino. O placar interno também pondera efeitos por função e composição. A simulação mede o desempenho na fase escolhida.
+- **Equipe:** monta a melhor "1 tanque · 1 DPS · 2 amplificadores · 1 curandeiro" e "1 tanque · 2 DPS · 1 amplificador · 1 curandeiro" com os seus heróis, compara com a sua equipe atual reequipada e escolhe a melhor. Amplificadores só valem mais que um 2º DPS quando são Raros ou melhores com Suporte suficiente, como o simulador mostrou. O Supressor (Corrupt) entra no placar com o peso que ele mostrou no simulador. Com heróis no máximo ele escolhe a melhor equipe do simulador: Kael, Raga, Elyon, Seraphine, Mirelle.
 - **Equipamento:** busca local em todos os seus itens com bônus de conjunto e efeitos pesados por função.
-- **Habilidades e conjuntos:** o melhor par e o melhor conjunto para a **raridade do seu herói** (varredura de 7 raridades). Ex.: Raga Incomum usa Velocidade Sagrada + Rajada de Luz com Sombrio ×6; Raga Épica usa Espada Sagrada + Rajada de Luz com Rúnico ×6.
+- **Habilidades e conjuntos:** o melhor par e o melhor conjunto para a **raridade do seu herói**, simulados no patch atual (7 raridades, cada par finalista testado em 12 lutas por chefe). Veja a aba Meta.
 - **Acessório do tanque:** roubo de vida primeiro (no simulador, 6,2% de roubo de vida no tanque valeu mais que 6,8% de redução de dano). Enquanto farma EXP, mantenha os anéis de EXP; troque na hora de empurrar chefe.
 
 ### Novidades da 1.7

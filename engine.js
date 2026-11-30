@@ -8,7 +8,9 @@ var VIH = (function () {
   const SLOTS = ['arma', 'habilidade', 'mouse', 'mousepad', 'teclado', 'idolo'];
   const SLOT_NAME = { arma: 'Arma', habilidade: 'Capacete', mouse: 'Peitoral', mousepad: 'Calça', teclado: 'Bota', idolo: 'Acessório' };
   const STATS = ['atk', 'def', 'as', 'ms', 'crit', 'sup'];
-  const ROLE_NAME = { tank: 'Tanque', dps: 'DPS', healer: 'Curandeiro', buffer: 'Buffer' };
+  // game names since the 2026-11-30 patch: "Buffer" became "Amplificador"; new role "Supressor" (Corrupt)
+  const ROLE_NAME = { tank: 'Tanque', dps: 'DPS', healer: 'Curandeiro', buffer: 'Amplificador', debuffer: 'Supressor' };
+  const SUPPORT_ROLES = new Set(['healer', 'buffer', 'debuffer']); // roles whose Suporte counts in the game's power formula
   const SET_FLAT = { extraHits: 1, setEcho: 1, setCounter: 1, setStun: 1 };
 
   // item family lookup: internal name -> family, display name
@@ -71,7 +73,7 @@ var VIH = (function () {
     const maxHp = (80 + 2.4 * raw.def) * G * rm * role.hp;
     const supP = raw.sup * G * rm, supF = Math.min(2.5, 1 + (raw.sup * lin) / 200);
     const dps = (dmgHit / interval) * (1 + critC * (critD - 1));
-    const power = dps * 2 + maxHp * 0.2 + (ag.role === 'healer' || ag.role === 'buffer' ? supP * 1.5 : 0);
+    const power = dps * 2 + maxHp * 0.2 + (SUPPORT_ROLES.has(ag.role) ? supP * 1.5 : 0);
     return { power, dps, maxHp, dr, critC, critD, supP, supF, mods, sets, raw };
   }
 
@@ -91,11 +93,15 @@ var VIH = (function () {
     dps: { bossDmg: 0.6, abilPow: 0.45, cdr: 0.4, extraHits: 0.06, buffDur: 0.3, lifesteal: 0.4, dodge: 0.3, dmgRed: 0.3, killHeal: 0.5, setBurn: 0.12, setExec: 0.15, setEcho: 0.1, setCounter: 0.05, xpGain: 0.3, moveSpd: 0.2, setStun: 0.1 },
     healer: { healPow: 0.8, shieldPow: 0.5, abilPow: 0.8, cdr: 0.7, buffDur: 0.3, dmgRed: 0.4, dodge: 0.4, xpGain: 0.3, moveSpd: 0.2, setBless: 1.0, setEcho: 0.15, killHeal: 0.3 },
     buffer: { buffDur: 0.8, cdr: 0.8, abilPow: 0.2, shieldPow: 0.4, healPow: 0.2, dmgRed: 0.4, dodge: 0.4, xpGain: 0.3, moveSpd: 0.2, setBless: 0.6, killHeal: 0.3 },
+    // Supressor: debuff size scales with abilPow, duration with buffDur (game code, 2026-11-30)
+    debuffer: { abilPow: 0.6, buffDur: 0.4, cdr: 0.4, bossDmg: 0.4, dmgRed: 0.4, dodge: 0.4, lifesteal: 0.3, killHeal: 0.3, xpGain: 0.3, moveSpd: 0.2, setBastion: 0.3, setEcho: 0.1 },
   };
-  const ROLE_W = { tank: 1.4, dps: 1, healer: 1.1, buffer: 1 };
-  // hero strength vs others of the same role at equal rarity/level (simulator, all 252 teams at two power levels)
-  const META_MULT = { Kael: 1.0, Brax: 0.93, Thorum: 0.9, Raga: 1.0, Aeron: 0.93, Rey: 0.91, Elyon: 1.0, Seraphine: 1.0, Mirelle: 1.0, Isa: 0.92 };
-  const META_SET = { tank: 'bastiao', dps: 'runico', healer: 'sagrado', buffer: 'sagrado' };
+  const ROLE_W = { tank: 1.4, dps: 1, healer: 1.1, buffer: 1, debuffer: 0.8 };
+  // hero strength vs others of the same role at equal rarity/level. 2026-11-30 patch (sim/corrupt-meta.js, sim/meta-patch.js):
+  // the Raga buff widened the gap to Aeron/Rey; Corrupt scored 50-65% of the hero he replaced in every slot.
+  const META_MULT = { Kael: 1.0, Brax: 0.93, Thorum: 0.9, Raga: 1.0, Aeron: 0.88, Rey: 0.86, Elyon: 1.0, Seraphine: 1.0, Mirelle: 1.0, Isa: 0.92, Corrupt: 0.6 };
+  const META_SET = { tank: 'bastiao', dps: 'runico', healer: 'sagrado', buffer: 'sagrado', debuffer: 'bastiao' };
+  const known = (h) => !!(h && D.AGENTS[h.a]); // heroes added by a game update the data file does not know yet
   // Per-rarity meta from the 7-rarity sweep: tuned skills/set for the hero's own rarity, falling back to the skill ranking
   // for that rarity, then to the Supremo tuning.
   const metaCfg = (name, r) => (D.META_R && D.META_R[r] && D.META_R[r].cfg[name]) || null;
@@ -104,14 +110,14 @@ var VIH = (function () {
   function metaSetText(name, role, r) { const c = metaCfg(name, r); if (!c || !c.set) return D.SETS[META_SET[role]].n + ' ×6';
     return c.set.split(' + ').map((p) => { const [k, n] = p.split(' '); return (D.SETS[k] ? D.SETS[k].n : k) + ' ×' + n; }).join(' + '); }
   const RING_NAME = { lifesteal: 'roubo de vida', dmgRed: 'redução de dano', dodge: 'esquiva', bossDmg: 'dano em chefes', critDmg: 'dano crítico', healPow: 'poder de cura', shieldPow: 'poder de escudo', xpGain: 'EXP' };
-  const RING_FOR = { tank: ['lifesteal', 'dmgRed', 'dodge'], dps: ['bossDmg', 'critDmg'], healer: ['healPow', 'shieldPow'], buffer: ['shieldPow', 'xpGain', 'healPow'] };
+  const RING_FOR = { tank: ['lifesteal', 'dmgRed', 'dodge'], dps: ['bossDmg', 'critDmg'], healer: ['healPow', 'shieldPow'], buffer: ['shieldPow', 'xpGain', 'healPow'], debuffer: ['bossDmg', 'critDmg'] };
 
   // split a hero's worth into damage (boosted by team buffs) and toughness/support (not boosted)
   function heroParts(h, eq, itemMap) {
     const c = calc(h, eq, itemMap), role = D.AGENTS[h.a].role, W = MODW[role];
     let m = 0; for (const k in c.mods) if (k !== 'critDmg') m += (W[k] || 0) * (c.mods[k] || 0);
     const k = (1 + m) * ROLE_W[role] * (META_MULT[D.AGENTS[h.a].name] || 1);
-    const sup = role === 'healer' || role === 'buffer' ? c.supP * 1.5 : 0;
+    const sup = SUPPORT_ROLES.has(role) ? c.supP * 1.5 : 0;
     return { dmg: c.dps * 2 * k, tough: (c.maxHp * 0.2 + sup) * k };
   }
   // team damage multiplier from buffers: skill strength by rarity x buff factor. At Supremo with capped Support a buffer
@@ -120,6 +126,8 @@ var VIH = (function () {
     let m = 1;
     // rarity curve fitted to the simulator: Common buffers barely help, Supremo ones dominate
     heroes.forEach((h, i) => { if (D.AGENTS[h.a].role === 'buffer') { const c = calc(h, eqs[i], itemMap); const rs = D.ABIL_RSCALE[h.r]; m *= 1 + 0.7 * Math.pow((rs - 0.45) / 0.55, 1.5) * (c.supF / 2.5); } });
+    // Supressor: Decomposição (+18% damage taken on the biggest enemy, ~60% uptime) is far weaker than a buffer's party buff
+    heroes.forEach((h, i) => { if (D.AGENTS[h.a].role === 'debuffer') { const c = calc(h, eqs[i], itemMap); const rs = D.ABIL_RSCALE[h.r]; m *= 1 + 0.15 * rs * (1 + (c.mods.abilPow || 0)); } });
     return m;
   }
   function teamScore(heroes, eqs, itemMap) {
@@ -184,7 +192,10 @@ var VIH = (function () {
   }
 
   // ---- full analysis for the helper panel ----
-  function analyze(save) {
+  function analyze(rawSave) {
+    // a game update can add heroes this data file does not know: leave them out instead of breaking the whole panel
+    const unknownHeroes = rawSave.heroes.filter((h) => !known(h)).length;
+    const save = unknownHeroes ? Object.assign({}, rawSave, { heroes: rawSave.heroes.filter(known) }) : rawSave;
     const itemMap = new Map(save.items.map((it) => [it.id, it]));
     const heroMap = new Map(save.heroes.map((h) => [h.id, h]));
     const cur = save.party.map((id) => heroMap.get(id)).filter(Boolean);
@@ -259,10 +270,41 @@ var VIH = (function () {
     const ratio = best && best.score ? curScore / best.score : 1;
     const grade = ratio >= 0.97 ? 'S' : ratio >= 0.9 ? 'A' : ratio >= 0.8 ? 'B' : ratio >= 0.65 ? 'C' : 'D';
     const free = freeUpgrades(cur, save, itemMap, heroMap);
+    // skill pairs to switch in the current team (indices, ready for the apply-plan code)
+    const skillFix = cur.map((h) => {
+      const ag = D.AGENTS[h.a], idx = metaSkills(ag.name, h.r).map((n) => ag.abil.findIndex((x) => x.n === n));
+      return idx.length === 2 && idx.every((i) => i >= 0) && !idx.every((i) => h.ab.includes(i)) ? { id: h.id, hero: ag.name, ab: idx, names: idx.map((i) => ag.abil[i].n) } : null;
+    }).filter(Boolean);
+    const todo = nextSteps(save, cur, skillFix, moves, free, unknownHeroes);
     return {
-      grade, ratio, curPower, recPower, cur, best, cands, notes, moves, free, future, medLv, minLv, itemMap, heroMap,
+      grade, ratio, curPower, recPower, cur, best, cands, notes, moves, free, future, medLv, minLv, itemMap, heroMap, todo, unknownHeroes, save, skillFix,
       heroInfo: (h, eq) => { const c = calc(h, eq, itemMap); return { ...c, name: D.AGENTS[h.a].name, role: D.AGENTS[h.a].role, rar: D.RAR[h.r] }; },
     };
+  }
+
+  // ---- "O que fazer agora": the few actions that matter most, in plain words, each pointing to the tab that does it ----
+  // kind: urgent (fix first) · gain (free power) · tip (farming advice) · info
+  function nextSteps(save, cur, skillFix, moves, free, unknownHeroes) {
+    const out = [];
+    const pct = (x) => (x * 100).toFixed(1).replace('.', ',') + '%';
+    if (unknownHeroes) out.push({ kind: 'urgent', text: `O jogo tem ${unknownHeroes} herói(s) novo(s) que esta versão do Helper não conhece. Baixe a versão nova do Helper.`, tab: null });
+    const roles = cur.map((h) => D.AGENTS[h.a].role);
+    if (!roles.includes('tank')) out.push({ kind: 'urgent', text: 'Coloque um tanque na equipe: sem tanque, todas as equipes do simulador desmoronaram.', tab: 'moves', mode: 'all' });
+    if (!roles.includes('healer')) out.push({ kind: 'urgent', text: 'Coloque um curandeiro na equipe: sem cura, a equipe perde nos chefes difíceis.', tab: 'moves', mode: 'all' });
+    if (skillFix.length) out.push({ kind: 'gain', action: 'skills', text: `Troque as habilidades de ${skillFix.map((f) => f.hero).join(', ')} (o melhor par para a raridade de cada um, simulado no patch atual).`,
+      detail: skillFix.map((f) => { const h = cur.find((x) => x.id === f.id), ag = D.AGENTS[h.a]; return `${f.hero}: ${f.names.join(' + ')} (agora ${h.ab.map((i) => ag.abil[i] && ag.abil[i].n).join(' + ')})`; }), tab: null });
+    if (free.moves.length) out.push({ kind: 'gain', text: `${free.moves.length} troca(s) de item sem tirar nada de ninguém da equipe (${free.gain >= 0 ? '+' : ''}${pct(free.gain)} no placar).`, tab: 'moves', mode: 'free' });
+    const swaps = moves.filter((m) => m.type === 'team');
+    if (swaps.length) out.push({ kind: 'gain', text: swaps.map((m) => m.text).join(' '), tab: 'moves', mode: 'all' });
+    // only where the simulated meta for that rarity does not use him
+    const weakSup = cur.find((h) => D.AGENTS[h.a].role === 'debuffer' && !((D.META_R && D.META_R[h.r] && D.META_R[h.r].team) || []).includes(D.AGENTS[h.a].name));
+    if (weakSup) out.push({ kind: 'tip', text: `${D.AGENTS[weakSup.a].name} (Supressor) não entra na melhor equipe ${D.RAR[weakSup.r].name} do simulador: em Mítico e Supremo ele rendeu 50–65% do herói que substitui. Um Amplificador (Elyon/Seraphine) ou um DPS rende mais.`, tab: 'meta' });
+    const prog = save.prog || {};
+    if (prog.farm > 0 && prog.auto) out.push({ kind: 'tip', text: `A equipe perdeu para o chefe da fase ${prog.max + 1} e está treinando antes de tentar de novo. Se ela não passar, desligue "Avançar sozinho" e farme o chefe mais alto que você vence: cada vitória rola Baú Dourado (70%, 1 a cada 15 min) e Vermelho (10%, 1 a cada 2 h), e fragmentos de refino. Empacado num chefe, você não ganha nada disso.`, tab: 'sim' });
+    const ch = save.chests || {};
+    const good = ['vermelho', 'dourado', 'azul'].filter((k) => ch[k] > 0).map((k) => `${ch[k]} ${{ vermelho: 'vermelho(s)', dourado: 'dourado(s)', azul: 'azul(is)' }[k]}`);
+    if (good.length) out.push({ kind: 'info', text: `Baús esperando: ${good.join(', ')}. Abra na aba Baús do jogo.`, tab: null });
+    return out;
   }
 
   // ---- "só itens livres": melhor item para cada herói SEM tirar de ninguém da equipe ----
@@ -276,7 +318,7 @@ var VIH = (function () {
     const usable = (it, i) => it.eq === 0 || !it.eq || !partyIds.has(it.eq) || it.eq === cur[i].id;
     const base = teamScore(cur, eqs, itemMap);
     let best = base;
-    const pri = ['dps', 'tank', 'healer', 'buffer'];
+    const pri = ['dps', 'tank', 'healer', 'buffer', 'debuffer'];
     const order = cur.map((h, i) => i).sort((a, b) => pri.indexOf(D.AGENTS[cur[a].a].role) - pri.indexOf(D.AGENTS[cur[b].a].role));
     const bySlot = {}; for (const it of save.items) (bySlot[it.s] = bySlot[it.s] || []).push(it);
     for (let round = 0; round < 3; round++) {
@@ -305,5 +347,5 @@ var VIH = (function () {
     return { moves, gain: base ? best / base - 1 : 0, power: perHero.reduce((sum, hero) => sum + hero.after, 0), perHero, asg: eqs };
   }
 
-  return { analyze, calc, teamPower, teamScore, movePreview, formatPower, heroParts, buffMult, META_MULT, itemName, SLOTS, SLOT_NAME, ROLE_NAME, META_SET, RING_FOR, RING_NAME, metaSkills, metaSet, metaSetText, D };
+  return { analyze, calc, teamPower, teamScore, movePreview, formatPower, heroParts, buffMult, META_MULT, itemName, SLOTS, SLOT_NAME, ROLE_NAME, META_SET, RING_FOR, RING_NAME, metaSkills, metaSet, metaSetText, known, D };
 })();

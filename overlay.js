@@ -4,8 +4,8 @@
 var VIH_OV = (function () {
   'use strict';
   const D = VIH.D;
-  const ROLE_PT = { tank: 'Tanque', dps: 'DPS', healer: 'Curandeiro', buffer: 'Buffer' };
-  const TIER = { Kael: 'S', Raga: 'S', Elyon: 'S', Seraphine: 'S', Mirelle: 'S', Brax: 'A', Aeron: 'A', Isa: 'A', Thorum: 'B', Rey: 'B' };
+  const ROLE_PT = VIH.ROLE_NAME;
+  const TIER = VIH2.TIER;
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const pct = (p) => Math.round(p * 100) + '%';
   const sgn = (p, d = 1) => (p >= 0 ? '+' : '−') + Math.abs(p * 100).toFixed(d).replace('.', ',') + '%';

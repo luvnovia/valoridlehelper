@@ -6,8 +6,9 @@
   const D = VIH.D;
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const fmt = VIH.formatPower;
-  const ROLE_ICON = { tank: '🛡️', dps: '⚔️', healer: '✚', buffer: '✦' };
-  const ROLE_PT = { tank: 'Tanque', dps: 'DPS', healer: 'Curandeiro', buffer: 'Buffer' };
+  const ROLE_ICON = { tank: '🛡️', dps: '⚔️', healer: '✚', buffer: '✦', debuffer: '☣' };
+  const ROLE_PT = VIH.ROLE_NAME;
+  const TAB_NAME = { team: 'Sua equipe', moves: 'Mudanças', sim: 'Simulação', meta: 'Meta', dung: 'Masmorras', forge: 'Forja' };
 
   // ---------- DOM ----------
   const root = document.createElement('div'); root.id = 'vih-root';
@@ -52,7 +53,7 @@
     const key = `${snapshot.key}:${VIH_SAVE.signature(s)}`;
     if (!force && key === lastKey) return;
     lastKey = key;
-    try { last = VIH.analyze(s); last.save = s; } catch (e) { $('#vih-body').innerHTML = `<p class="vih-bad">Não deu para analisar este save (${esc(e.message)}). O jogo pode ter sido atualizado.</p>`; return; }
+    try { last = VIH.analyze(s); } catch (e) { $('#vih-body').innerHTML = `<p class="vih-bad">Não deu para analisar este save (${esc(e.message)}). O jogo pode ter sido atualizado.</p>`; return; }
     render(); if (window.VIH_OV) VIH_OV.update(last, movesMode);
   }
 
@@ -63,7 +64,7 @@
     const ag = D.AGENTS[h.a], sk = abilities.map((x) => ag.abil[x] && ag.abil[x].n).join(' + ');
     return `<div class="vih-hero" style="--rc:${i.rar.color}">
       <div class="vih-hn"><span>${ROLE_ICON[i.role]}</span><b>${esc(i.name)}</b><em>${esc(i.rar.name)} · Nv ${h.lv}</em><strong>${fmt(i.power)}</strong></div>
-      <div class="vih-hs">Vida ${fmt(i.maxHp)} · DPS ${fmt(i.dps)} · Redução ${(i.dr * 100).toFixed(0)}% · Crítico ${(i.critC * 100).toFixed(0)}%${i.role === 'buffer' ? ` · Buff ×${i.supF.toFixed(2).replace('.', ',')}` : ''}</div>
+      <div class="vih-hs">Vida ${fmt(i.maxHp)} · DPS ${fmt(i.dps)} · Redução ${(i.dr * 100).toFixed(0)}% · Crítico ${(i.critC * 100).toFixed(0)}%${i.role === 'buffer' ? ` · Buff ×${i.supF.toFixed(2).replace('.', ',')}` : i.role === 'debuffer' ? ` · Contaminação ×${i.supF.toFixed(2).replace('.', ',')}` : ''}</div>
       <div class="vih-hk">${esc(sk)}</div>${sets ? `<div>${sets}</div>` : ''}</div>`;
   }
 
@@ -75,15 +76,55 @@
     return `Poder estimado · ${preview.label}<br><b>${current}</b>${result}`;
   }
 
+  // "O que fazer agora": short checklist; each line jumps to the tab that does it
+  function todoList(a) {
+    const KIND = { urgent: ['!', 'Primeiro'], gain: ['+', 'Ganho grátis'], tip: ['★', 'Dica'], info: ['i', 'Aviso'] };
+    const steps = a.todo.slice();
+    try { const d = VIH3.dungeons(a); if (d.avail && d.best) steps.push({ kind: 'info', text: `Entrada de masmorra livre hoje: ${d.best.name} nível ${d.best.next} (${Math.round(d.best.p * 100)}% de chance estimada).`, tab: 'dung' }); } catch (e) { /* sem masmorras */ }
+    if (!steps.length) return '<div class="vih-todo vih-todo-ok"><b>Tudo certo ✓</b> Nada urgente para mudar. Veja a aba Simulação para escolher onde farmar.</div>';
+    const btn = (s) => (s.action === 'skills' ? '<button data-vih-act="skills" title="Troca as habilidades no jogo pelos controles do próprio jogo, depois de confirmar">Aplicar ›</button>'
+      : s.tab ? `<button data-vih-go="${s.tab}"${s.mode ? ` data-vih-go-mode="${s.mode}"` : ''}>${esc(TAB_NAME[s.tab] || 'Abrir')} ›</button>` : '');
+    return `<div class="vih-todo"><h4>O que fazer agora</h4><ol>${steps.map((s) => `<li class="k-${s.kind}"><span class="vih-todo-k" title="${KIND[s.kind][1]}">${KIND[s.kind][0]}</span><div>${esc(s.text)}${s.detail ? `<small>${s.detail.map(esc).join('<br>')}</small>` : ''}<small data-vih-act-msg="${s.action || ''}"></small></div>${btn(s)}</li>`).join('')}</ol></div>`;
+  }
+  // "Aplicar" on the skills line: first click asks, second click switches the skills through the game's own controls
+  // (apply-plan.js), on a plan that keeps the team and every item exactly as they are.
+  let skillsArmed = false, applying = false;
+  root.addEventListener('click', async (e) => {
+    const b = e.target.closest?.('[data-vih-act="skills"]'); if (!b || applying) return;
+    const msg = root.querySelector('[data-vih-act-msg="skills"]');
+    const snap = VIH_SAVE.read(); if (!snap) { msg.textContent = 'Save não encontrado. Jogue alguns segundos e tente de novo.'; return; }
+    const a = VIH.analyze(snap.save);
+    if (!a.skillFix.length) { msg.textContent = 'As habilidades já estão certas ✓'; return; }
+    if (!skillsArmed) { skillsArmed = true; b.textContent = 'Confirmar ›'; b.classList.add('vih-armed'); msg.textContent = `Clique de novo para trocar no jogo: ${a.skillFix.map((f) => `${f.hero} → ${f.names.join(' + ')}`).join(' · ')}. A equipe e os itens não mudam.`; return; }
+    skillsArmed = false; applying = true; b.disabled = true;
+    const config = VIH_SEARCH.configuration(a.cur);
+    for (const f of a.skillFix) config.ab[f.id] = f.ab;
+    const plan = { config, stage: snap.save.prog ? snap.save.prog.cur : 0, auto: !!(snap.save.prog && snap.save.prog.auto), scope: 'free' };
+    try {
+      const r = await VIH_APPLY.run(plan, { key: snap.key, signature: VIH_SAVE.signature(snap.save) }, false, new AbortController().signal, (t) => { msg.textContent = t; });
+      msg.textContent = `Pronto: habilidades trocadas e confirmadas no save (${r.steps} passo(s)).`;
+      setTimeout(() => refresh(true), 1500);
+    } catch (err) { msg.textContent = err.message; }
+    finally { applying = false; b.disabled = false; b.textContent = 'Aplicar ›'; b.classList.remove('vih-armed'); }
+  });
+  root.addEventListener('click', (e) => {
+    const go = e.target.closest?.('[data-vih-go]'); if (!go) return;
+    const mode = go.dataset.vihGoMode;
+    if (mode && mode !== movesMode) { movesMode = mode; localStorage.setItem('vih-moves-mode', mode); window.VIH_OV?.setMovesMode(mode); }
+    tab = go.dataset.vihGo; root.querySelectorAll('nav button').forEach((x) => x.classList.toggle('on', x.dataset.tab === tab)); render();
+  });
+
   function viewTeam() {
     const a = last;
     const pct = Math.round(a.ratio * 100);
-    let h = `<div class="vih-sum"><div class="vih-big vih-g${a.grade}">${a.grade}</div><div>
-      <b>Placar interno · ${pct}% da melhor build encontrada</b><br>
+    const gradeTxt = { S: 'Ótima', A: 'Boa', B: 'Dá para melhorar', C: 'Fraca', D: 'Muito fraca' }[a.grade];
+    let h = `<div class="vih-sum"><div class="vih-big vih-g${a.grade}" title="Nota da equipe">${a.grade}</div><div>
+      <b>${gradeTxt}: sua equipe está em ${pct}% do melhor que dá para montar com os seus heróis e itens</b><br>
       ${powerLine(VIH.movePreview(a, movesMode))}
-      <br><small>Fase ${a.save.prog ? a.save.prog.cur + 1 : '?'} · fronteira ${a.save.prog ? a.save.prog.max + 1 : '?'}</small></div></div>`;
+      <br><small>Fase ${a.save.prog ? a.save.prog.cur + 1 : '?'} · fronteira ${a.save.prog ? a.save.prog.max + 1 : '?'}${a.save.prog && a.save.prog.farm > 0 ? ' · <b class="vih-bad">treinando depois de perder para o chefe</b>' : ''}</small></div></div>`;
+    h += todoList(a);
     if (a.future && a.future.length) h += `<h4>Upgrades futuros (subir de nível primeiro)</h4><ul class="vih-notes">${a.future.map((f) => `<li><b>${esc(f.hero)}</b> <span style="color:${D.RAR[f.r].color}">${D.RAR[f.r].name}</span> Nv ${f.lv}: reavalie perto do Nv ${f.needLv}+.</li>`).join('')}</ul><p class="vih-muted">No nível mediano da equipe, o Helper estima +${Math.round(a.future[0].gain * 100)}% no placar interno.</p>`;
-    if (a.notes.length) h += `<h4>Dicas de meta</h4><p class="vih-muted">Referências por função e raridade. Veja as trocas para o seu inventário na aba Mudanças.</p><ul class="vih-notes">${a.notes.map((n) => `<li class="k-${n.kind}"><b>${esc(n.hero)}</b> ${esc(n.text)}</li>`).join('')}</ul>`;
+    if (a.notes.length) h += `<details class="vih-more"><summary>Dicas por herói (${a.notes.length})</summary><p class="vih-muted">Referências por função e raridade. Veja as trocas para o seu inventário na aba Mudanças.</p><ul class="vih-notes">${a.notes.map((n) => `<li class="k-${n.kind}"><b>${esc(n.hero)}</b> ${esc(n.text)}</li>`).join('')}</ul></details>`;
     h += '<h4>Equipe atual</h4>' + a.cur.map((x) => heroCard(x, x.eq)).join('');
     return h;
   }
@@ -142,17 +183,29 @@
     const mix = D.MIX.map((x) => { const t = x.comps.buffers.top[0]; return `<tr><td>${x.budget}</td>${t.rs.map((r) => `<td>${rc(r)}</td>`).join('')}</tr>`; }).join('');
     const grid = (rows, colKey, rowKey, rowLbl, colLbl) => { const R = [...new Set(rows.map((x) => x[0]))];
       return `<table class="vih-t"><tr><th>${rowLbl} \ ${colLbl}</th>${RN.map((n, i) => `<th>${rc(i)}</th>`).join('')}</tr>${R.map((rv) => `<tr><td>${rowKey(rv)}</td>${[0, 1, 2, 3, 4, 5, 6].map((c) => { const v = rows.find((x) => x[0] === rv && x[1] === c); return `<td>${v ? v[2] : ''}</td>`; }).join('')}</tr>`).join('')}</table>`; };
-    return `<h4>Melhor equipe por raridade (simulado: 7 raridades, Nv80, 12 lutas por teste)</h4>
-      <p class="vih-muted">Núcleo em TODAS as raridades: Mirelle + Raga + Elyon. Tanque: Kael (Thorum em Épico/Lendário). 5º herói: Seraphine em Comum, Lendário, Mítico e Supremo; um 2º DPS (Aeron/Rey) de Incomum a Épico.</p>
+    // computed from the data so it can't go stale after a re-tune
+    const teams = D.META_R.map((m) => m.team);
+    const core = teams[0].filter((n) => teams.every((t) => t.includes(n)));
+    const byRole = (role) => [...new Set(teams.flatMap((t) => t.filter((n) => roleOf(n) === role)))];
+    const patch = `<div class="vih-patch"><b>Patch de 30/11 (o que mudou no meta)</b><ul>
+      <li><b>Raga</b> (Corte Divino 1,6→2,2, Lâmina Certeira 4,0→5,5, carga em 1 s) e <b>Rey</b> (Pulso do Vazio 1,4→2,0) ficaram mais fortes nessas habilidades, mas o melhor par do Raga continua sem elas (Lâmina Certeira + Rajada de Luz ficou logo atrás). A melhor equipe vence os mesmos chefes de antes do patch.</li>
+      <li><b>Conjunto Rúnico</b>: o Eco agora repete habilidades com gesto ou carga. Nas simulações o efeito foi pequeno.</li>
+      <li><b>Seraphine</b> (Superdiamante agora dá +15% de crítico e +20% de dano crítico): de Incomum a Épico o Superdiamante entrou no melhor par dela (ganho grande); de Lendário para cima Cristais Raros + Nevasca continua melhor. <b>Aeron</b> (Ventania 0,4→0,7): a Ventania continua fora do melhor par.</li>
+      <li><b>Corrupt</b> (Supressor, novo): não entrou na melhor equipe de nenhuma raridade. Em Mítico e Supremo rendeu 50–65% do herói que ele substitui, em todas as vagas; em Épico chegou mais perto (a equipe com ele no lugar do Raga ficou em 2º, 2,11 contra 2,25). Tier C. Se usar (${rc(mine)}): <b>${esc(VIH.metaSkills('Corrupt', mine).join(' + '))}</b> e conjunto <b>${esc(VIH.metaSetText('Corrupt', 'debuffer', mine))}</b>.</li>
+      <li><b>Conjunto Hidra</b> (novo): só cai do World Boss Hidra, peças com +20% de atributos e 6 peças com +18% de dano em chefes, +15% de dano crítico e 5% de roubo de vida. Não entra nas simulações abaixo.</li>
+      <li>Habilidades e conjuntos de todos os heróis foram simulados de novo no código novo, nas 7 raridades (tabelas abaixo).</li>
+      </ul></div>`;
+    return `${patch}<h4>Melhor equipe por raridade (simulado após o patch: 7 raridades, Nv80, 12 lutas por teste)</h4>
+      <p class="vih-muted">Em todas as raridades: <b>${esc(core.join(' + '))}</b>. Tanques usados: ${esc(byRole('tank').join(', '))}. DPS: ${esc(byRole('dps').join(', '))}. Amplificadores: ${esc(byRole('buffer').join(', '))}. Abra a sua raridade para ver habilidades e conjuntos.</p>
       ${perR}
-      <h4>Onde gastar raridade primeiro</h4>
+      <h4>Onde gastar raridade primeiro <small class="vih-muted">(simulado antes do patch de 30/11)</small></h4>
       <p class="vih-muted">Melhor upgrade de +1 raridade, partindo de uma equipe toda na mesma raridade (ganho no placar do simulador):</p>
       <table class="vih-t"><tr><th>De → para</th><th>Melhor herói para subir</th></tr>${up}</table>
       <p class="vih-muted">Melhor mistura com um orçamento de passos de raridade (re-testada em chefes mais difíceis até separar):</p>
       <table class="vih-t"><tr><th>Passos</th>${comp.map((n) => `<th>${esc(n)}</th>`).join('')}</tr>${mix}</table>
       <ul class="vih-notes"><li><b>Ordem: DPS → tanque → Seraphine / curandeiro → Elyon.</b> Raridade no DPS vale mais que em qualquer outro.</li>
       <li>Nas misturas com poucos passos, a raridade do Elyon é a que menos importa: o buff dele bate no limite de Suporte (fator 2,5). Exceção: de Lendário para Mítico ele é o melhor upgrade único. Ele continua no time em todas as raridades.</li>
-      <li>2 buffers ≥ 2 DPS quando comparados nas mesmas fases (orçamentos 10, 20 e 25).</li></ul>
+      <li>2 amplificadores ≥ 2 DPS quando comparados nas mesmas fases (orçamentos 10, 20 e 25).</li></ul>
       <h4>Raridade do herói × raridade do equipamento (fase máxima, Nv80)</h4>
       ${grid(D.M3, 1, (v) => 'Herói ' + rc(v), 'Herói', 'Equip.')}
       <p class="vih-muted">Equipamento conta tanto quanto (ou mais que) o herói: herói Comum com equipamento Supremo (449) passa herói Supremo com equipamento Comum (399).</p>
@@ -195,7 +248,7 @@
   }
   function viewStore() {
     const cards = [...document.querySelectorAll('button.mkc')].map((el) => { const c = VIH2.parseCard(el); return c ? { el, ...rateCard(c) } : null; }).filter(Boolean);
-    let h = `<p class="vih-muted">Abra a aba <b>Mercado</b> do jogo: cada anúncio ganha um selo. <b>Atributos %</b> = o quanto os atributos de nascença do herói chegam perto do perfeito para a função dele na melhor equipe (Tanque: Defesa · DPS: Ataque, Crítico, Vel. de Ataque · Curandeiro/Buffer: Suporte, Defesa). <b>Valor meta</b> também conta a raridade (Supremo = 100%) e o tier do herói. <b>vs o seu melhor</b> compara no nível da sua cópia, sem equipamento.</p>`;
+    let h = `<p class="vih-muted">Abra a aba <b>Mercado</b> do jogo: cada anúncio ganha um selo. <b>Atributos %</b> = o quanto os atributos de nascença do herói chegam perto do perfeito para a função dele na melhor equipe (Tanque: Defesa · DPS: Ataque, Crítico, Vel. de Ataque · Curandeiro/Amplificador: Suporte, Defesa · Supressor: Suporte, Ataque). <b>Valor meta</b> também conta a raridade (Supremo = 100%) e o tier do herói. <b>vs o seu melhor</b> compara no nível da sua cópia, sem equipamento.</p>`;
     if (!cards.length) return h + '<p>Nenhum anúncio do Mercado na tela agora.</p>';
     const heroes = cards.filter((x) => x.h).sort((a, b) => b.h.metaPct - a.h.metaPct);
     const items = cards.filter((x) => x.i).sort((a, b) => ((b.i.forYou || {}).gain || 0) - ((a.i.forYou || {}).gain || 0));
@@ -250,7 +303,7 @@
       const same = g.gbt.length === 5 && g.bestBoss.team.every((x) => g.gbt.includes(x));
       h += `<p>Melhor equipe para dano agora (<b>${esc(g.bestBoss.shape)}</b>): ${g.bestBoss.team.map(name).join(', ')}.</p>
         <p class="${same || g.bossRatio >= 0.97 ? 'vih-good' : 'vih-warn'}">Sua equipe do Boss: ${g.gbt.map(name).join(', ') || '—'} → <b>${pc(g.bossRatio)}</b> do dano da melhor.${same ? ' ✓' : ''}</p>
-        <ul class="vih-notes"><li>O Titã não morre: só conta o dano em ${D2.GD.BOSS_ACTS} ações. Curandeiro rende pouco; 2 buffers + 2 DPS costumam ganhar.</li>
+        <ul class="vih-notes"><li>O Titã não morre: só conta o dano em ${D2.GD.BOSS_ACTS} ações. Curandeiro rende pouco; 2 amplificadores + 2 DPS costumam ganhar.</li>
         <li>Usa o equipamento atual de cada herói (os mesmos itens da equipe do mapa).</li>
         <li>Prêmios por posição na guild: ${D2.GD.BOSS_RW.map(([n, t]) => (n === 999 ? 'resto' : 'top ' + n) + ': ' + t).join(' · ')}.</li></ul>`;
     }

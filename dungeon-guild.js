@@ -57,7 +57,7 @@ var VIH3 = (function () {
   }
   function guild(ctx) {
     MAP = ctx.itemMap;
-    const save = ctx.save, free = save.heroes.filter((h) => !h.ex);
+    const save = ctx.save, free = save.heroes.filter((h) => !h.ex && VIH.known(h));
     // melhor cópia de cada herói (fora de expedição), do jeito que você está equipado hoje
     const byAgent = {};
     for (const h of free) { const v = VIH.calc(h, h.eq, ctx.itemMap).power * (VIH.META_MULT[D.AGENTS[h.a].name] || 1); if (!byAgent[h.a] || v > byAgent[h.a].v) byAgent[h.a] = { h, v }; }
@@ -70,7 +70,7 @@ var VIH3 = (function () {
       ['tank', 'dps', 'buffer', 'healer'].forEach((r, k) => { const c = ofRole(r).slice(0, sh[k]); if (c.length < sh[k]) ok = false; t.push(...c); });
       if (!ok || t.length !== 5) continue;
       const sc = bossScore(t, ctx.itemMap);
-      if (!bestBoss || sc > bestBoss.score) bestBoss = { team: t, score: sc, shape: `${sh[0]} tanque · ${sh[1]} DPS · ${sh[2]} buffer${sh[2] !== 1 ? 's' : ''} · ${sh[3]} curandeiro` };
+      if (!bestBoss || sc > bestBoss.score) bestBoss = { team: t, score: sc, shape: `${sh[0]} tanque · ${sh[1]} DPS · ${sh[2]} amplificador${sh[2] !== 1 ? 'es' : ''} · ${sh[3]} curandeiro` };
     }
     const gbtIds = (save.gbt && save.gbt.length ? save.gbt : save.party).filter(Boolean);
     const gbt = gbtIds.map((id) => ctx.heroMap.get(id)).filter((h) => h && !h.ex);

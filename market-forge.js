@@ -7,16 +7,21 @@ var VIH2 = (function () {
   const SHORT_PT = { ATQ: 'atk', DEF: 'def', VAT: 'as', VMO: 'ms', CRT: 'crit', SUP: 'sup' };
   const STAT_PT = { 'Ataque': 'atk', 'Defesa': 'def', 'Vel. de Ataque': 'as', 'Vel. de Movimento': 'ms', 'Crítico': 'crit', 'Suporte': 'sup' };
   const SLOT_PT = { 'Arma': 'arma', 'Capacete': 'habilidade', 'Peitoral': 'mouse', 'Calça': 'mousepad', 'Bota': 'teclado', 'Acessório': 'idolo' };
-  const ROLE_PT = { 'Tanque': 'tank', 'DPS': 'dps', 'Curandeiro': 'healer', 'Buffer': 'buffer' };
+  // the game renamed "Buffer" to "Amplificador" and added "Supressor" on 2026-11-30; both spellings are accepted
+  const ROLE_PT = { 'Tanque': 'tank', 'DPS': 'dps', 'Curandeiro': 'healer', 'Buffer': 'buffer', 'Amplificador': 'buffer', 'Supressor': 'debuffer' };
   // what makes a hero's birth stats good FOR THE META, per role (fight-simulator priorities)
   const META_W = {
     tank: { def: 3, as: 0.6, atk: 0.4, crit: 0.3, ms: 0.3, sup: 0.2 },
     dps: { atk: 3, crit: 1.5, as: 1.4, def: 0.5, ms: 0.3, sup: 0 },
     healer: { sup: 3, def: 1.2, as: 0.4, ms: 0.3, crit: 0.2, atk: 0.1 },
     buffer: { sup: 3, def: 1.0, as: 0.5, atk: 0.3, ms: 0.3, crit: 0.2 },
+    // Corrupt: Suporte powers his Contaminação stacks, Ataque his damage-over-time and Colapso; he is fragile (Defesa)
+    debuffer: { sup: 3, atk: 1.2, def: 1.0, as: 0.6, crit: 0.4, ms: 0.3 },
   };
   const BEST = ['Kael', 'Raga', 'Elyon', 'Seraphine', 'Mirelle'];
-  const TIER = { Kael: 'S', Raga: 'S', Elyon: 'S', Seraphine: 'S', Mirelle: 'S', Brax: 'A', Aeron: 'A', Isa: 'A', Thorum: 'B', Rey: 'B' };
+  // tiers after the 2026-11-30 patch (sim/meta-patch.js, sim/corrupt-meta.js)
+  const TIER = { Kael: 'S', Raga: 'S', Elyon: 'S', Seraphine: 'S', Mirelle: 'S', Brax: 'A', Aeron: 'A', Isa: 'A', Thorum: 'B', Rey: 'B', Corrupt: 'C' };
+  const TIER_MULT = { S: 1, A: 0.93, B: 0.9, C: 0.75 };
   const AGENT_BY_NAME = Object.fromEntries(D.AGENTS.map((a, i) => [a.name, i]));
   const NM_BY_DISP = {};
   for (const f in D.ITEM_FAMILIES) for (const s in D.ITEM_FAMILIES[f]) { const [nm, , disp] = D.ITEM_FAMILIES[f][s]; NM_BY_DISP[disp] = { nm, s, fam: f }; }
@@ -36,7 +41,7 @@ var VIH2 = (function () {
     const raw = VIH.calc(Object.assign({ eq: {} }, h), {}, new Map());
     const out = { name: ag.name, role, tier: TIER[ag.name], inBest: BEST.includes(ag.name), statPct: sp, power: raw.power };
     // overall meta value: stats quality x rarity (x3 = Supremo) x hero tier
-    out.metaPct = sp * (D.RAR[h.r].mult / 3) * ({ S: 1, A: 0.93, B: 0.9 }[out.tier] || 0.9);
+    out.metaPct = sp * (D.RAR[h.r].mult / 3) * (TIER_MULT[out.tier] || 0.9);
     if (ctx) {
       const mine = ctx.save.heroes.filter((x) => x.a === h.a);
       if (mine.length) {
@@ -162,5 +167,5 @@ var VIH2 = (function () {
     return { frag, refine: refine.slice(0, 8), refineAll: refine, combine, extract, sets, spareIds: new Set(spare.map((it) => it.id)), usedIds: used };
   }
 
-  return { rateHero, rateItem, parseCard, forge, statPct, META_W, ROLE_PT };
+  return { rateHero, rateItem, parseCard, forge, statPct, META_W, ROLE_PT, TIER };
 })();
