@@ -43,6 +43,10 @@ A bússola flutuante ou o botão **Painel** do HUD abre as abas abaixo (em duas 
 
 **Mover e redimensionar o painel.** Arraste o cabeçalho para mover e um dos cantos inferiores para mudar a largura e a altura. O navegador guarda o tamanho e as posições do painel e da bússola. Com foco em um controle, use as setas para mover ou redimensionar. Pressione Home em um dos cantos para restaurar o tamanho padrão.
 
+### Novidades da 1.9.3
+
+- **Reino Invertido (atualização de 01/12):** a aba Simulação aceita as fases novas (Eclipse e Abismo, até a fase 2000), mostra os nomes das dificuldades novas e conta o chefão da fase 5 de cada mundo invertido. O combate das fases antigas não mudou, então habilidades, conjuntos e o meta continuam valendo.
+
 ### Novidades da 1.9.2
 
 - **Visual novo:** painel com cartões, abas em grade (nada mais sobra numa segunda linha torta), nota e poder em destaque (agora → com as trocas), cards de herói com a cor da raridade, tabelas e botões mais legíveis. A barra fixa (HUD) e os selos nos cards do jogo seguem o mesmo estilo.

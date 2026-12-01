@@ -56,6 +56,9 @@ var VIH_BATTLE = (function () {
       }
     }
 
+    // phase 10 is a world boss everywhere; phase 5 too in the Reino Invertido (game's invStage)
+    const bossStage = (stage) => stage % 10 === 9 || (stage % 10 === 4 && typeof invStage === 'function' && invStage(stage));
+
     function trial(config, stage, seed, mute) {
       prepare(config, stage);
       const roll = Math.random;
@@ -76,9 +79,9 @@ var VIH_BATTLE = (function () {
         for (let steps = 0; !battle.result && steps < 12000; steps++) battleTick0(1 / 30);
         const won = battle.result === 'win';
         const boss = battle.enemies.find((enemy) => enemy.kind === 'boss');
-        const hp = won && stage % 10 === 9 ? 1 : boss ? Math.min(1, Math.max(0, 1 - boss.hp / boss.maxHp)) : 0;
+        const hp = won && bossStage(stage) ? 1 : boss ? Math.min(1, Math.max(0, 1 - boss.hp / boss.maxHp)) : 0;
         const bossTime = battle.bossStart ? battle.time - battle.bossStart : 150;
-        const progress = stage % 10 === 9 ? hp : Math.min(0.99, (battle.qi || 0) / Math.max(1, battle.queue.length));
+        const progress = bossStage(stage) ? hp : Math.min(0.99, (battle.qi || 0) / Math.max(1, battle.queue.length));
         const score = won ? 1 + 0.5 * Math.min(1, Math.max(0, (150 - bossTime) / 120)) : progress;
         return {
           won, hp, score, worthy, time: battle.time + (won ? 1.4 : 2.4), xp: RATE.xp - xp, gold: S.gold - gold,
@@ -100,7 +103,7 @@ var VIH_BATTLE = (function () {
       const cooldown = (count, seconds, chance = 1) => count > 0 ? 3600 / (seconds + time / (count * chance)) : 0;
       const bosses = avg('bosses');
       const chests = [cooldown(avg('kills'), 60), cooldown(avg('minis') + bosses, 480), 0, 0];
-      if (stage % 10 === 9 && rows[0].worthy) {
+      if (bossStage(stage) && rows[0].worthy) {
         chests[2] = cooldown(bosses, 900, 0.7);
         chests[3] = cooldown(bosses, 7200, 0.1);
       }

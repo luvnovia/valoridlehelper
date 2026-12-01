@@ -2,7 +2,11 @@
 var VIH_SEARCH = (function () {
   'use strict';
   const { SLOTS, D } = VIH;
-  const stagesLabel = ['Normal', 'Difícil', 'Pesadelo', 'Tormenta', 'Inferno'];
+  // Reino Valor (0-999) and Reino Invertido (1000+, update of 2026-12-01: Eclipse, Abismo; Ruína, Caos, Vazio later)
+  const stagesLabel = ['Normal', 'Difícil', 'Pesadelo', 'Tormenta', 'Inferno', 'Eclipse', 'Abismo', 'Ruína', 'Caos', 'Vazio'];
+  const MAX_STAGE = 1999;
+  // world bosses: phase 10 everywhere, and also phase 5 in the Reino Invertido
+  const isBoss = (stage) => stage % 10 === 9 || (stage >= 1000 && stage % 10 === 4);
 
   function stageName(stage) {
     return `${stagesLabel[Math.floor(stage / 200)] || 'Campanha'} · Mundo ${Math.floor(stage % 200 / 10) + 1} · Fase ${stage % 10 + 1}`;
@@ -152,7 +156,7 @@ var VIH_SEARCH = (function () {
     const max = ctx.save.prog?.max;
     const currentStage = ctx.save.prog?.cur;
     const base = configuration(ctx.cur);
-    if (!base.party.length || !Number.isInteger(max) || max < 0 || max > 999) throw new Error('O save precisa ter uma equipe e uma fase liberada.');
+    if (!base.party.length || !Number.isInteger(max) || max < 0 || max > MAX_STAGE) throw new Error('O save precisa ter uma equipe e uma fase liberada.');
     const target = Number.isInteger(options.stage) ? options.stage : max;
     if (target < 0 || target > max) throw new Error('Escolha uma fase liberada.');
     const cache = new Map();
@@ -192,7 +196,7 @@ var VIH_SEARCH = (function () {
       return { rows, level, out: out.id };
     }
 
-    const stages = [...new Set([target, currentStage, ...Array.from({ length: 16 }, (_, index) => max - index), ...Array.from({ length: Math.floor((max + 1) / 10) }, (_, index) => index * 10 + 9)])].filter((stage) => Number.isInteger(stage) && stage >= 0 && stage <= max);
+    const stages = [...new Set([target, currentStage, ...Array.from({ length: 16 }, (_, index) => max - index), ...Array.from({ length: max + 1 }, (_, index) => index).filter(isBoss)])].filter((stage) => Number.isInteger(stage) && stage >= 0 && stage <= max);
     async function scan(config) {
       const rows = [];
       for (const stage of stages) {
@@ -282,5 +286,5 @@ var VIH_SEARCH = (function () {
     return { ...chosen, baseline, plan, maps: optimizedMaps, roles, focus: finalStage };
   }
 
-  return { execute, configuration, stageName, compare, preservesItems };
+  return { execute, configuration, stageName, compare, preservesItems, isBoss, MAX_STAGE };
 })();

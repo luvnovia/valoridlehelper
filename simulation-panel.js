@@ -44,7 +44,7 @@ var VIH_SIM_PANEL = (function () {
       if (request || !save) return;
       const select = field('stage');
       const max = save.prog?.max;
-      if (!Number.isInteger(max) || max < 0 || max > 999) return;
+      if (!Number.isInteger(max) || max < 0 || max > VIH_SEARCH.MAX_STAGE) return;
       if (String(max) !== select.dataset.frontier) {
         select.replaceChildren(...Array.from({ length: max + 1 }, (_, index) => {
           const stage = max - index;
@@ -74,7 +74,7 @@ var VIH_SIM_PANEL = (function () {
     }
 
     function metrics(battle) {
-      return [wins(battle), `${number(battle.xp)} XP`, `${number(battle.gold)} ouro`, `${number(battle.time)} s`, battle.stage % 10 === 9 ? `${number(battle.hp * 100)}%` : '—'];
+      return [wins(battle), `${number(battle.xp)} XP`, `${number(battle.gold)} ouro`, `${number(battle.time)} s`, VIH_SEARCH.isBoss(battle.stage) ? `${number(battle.hp * 100)}%` : '—'];
     }
 
     function mapView(maps, current) {
