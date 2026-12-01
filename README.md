@@ -24,12 +24,12 @@ Uma **barra fixa (HUD)** mostra a nota do placar interno, a prévia de poder do 
 
 ## Painel
 
-A bússola flutuante ou o botão **Painel** do HUD abre as abas abaixo.
+A bússola flutuante ou o botão **Painel** do HUD abre as abas abaixo (em duas fileiras: as do dia a dia em cima, Mercado/Forja/Masmorras/Guild/Ajustes embaixo).
 
 | Aba | O que mostra |
 |---|---|
 | **Sua equipe** | Abre com **O que fazer agora**: uma lista curta do que mais importa (habilidades erradas, trocas de item grátis, troca de herói, equipe empacada num chefe, baús e masmorra do dia), cada linha com um botão que leva à aba certa. As habilidades dá para trocar ali mesmo com **Aplicar** (pede confirmação). Depois: a nota da equipe em palavras, o poder estimado, dicas por herói e um card por herói. |
-| **Mudanças** | Prévia e trocas manuais para o modo **Só itens livres** ou **Reorganizar tudo**, calculadas pelo placar interno. |
+| **Mudanças** | Prévia das trocas para o modo **Só itens livres** ou **Reorganizar tudo**, calculadas pelo placar interno. O botão **Aplicar estas mudanças no jogo** mostra a lista de passos, pede confirmação e faz tudo pelos controles do próprio jogo (equipe, habilidades e itens), conferindo no save. Dá para parar no meio. Itens com cadeado ficam de fora e aparecem na lista. |
 | **Simulação** | Fases para XP, ouro ou baús, otimização para a fronteira, estratégia da conta, relatório da luta e comparação de heróis com o mesmo nível e equipamento. A prévia de poder usa a build escolhida na fase simulada. Após aplicar, o resultado mostra o poder estimado da equipe do save. |
 | **Mercado** | Nota de cada anúncio visível na aba Mercado do jogo (também aparece como selo em cada card). **Heróis:** *Atributos %* = o quanto os atributos de nascença chegam perto do perfeito para a função na melhor equipe (Tanque: Defesa; DPS: Ataque, Crítico, Vel. de Ataque; Curandeiro/Amplificador: Suporte, Defesa; Supressor: Suporte, Ataque). *Valor meta* também conta a raridade (Supremo = 100%) e o tier do herói. *vs o seu melhor* compara com a sua cópia, no nível dela. **Itens:** *Rolagens %* em relação à melhor rolagem possível na raridade, para qual função serve e *Para você* = quanto melhoraria a sua equipe e em qual herói. |
 | **Forja** | Melhores refinos por ganho da equipe por fragmento (com custo em ouro e chance de sucesso), itens sobrando para combinar com a chance de subir de raridade, itens refinados para extrair e peças de conjunto que faltam, com a masmorra que dropa cada espaço. |
@@ -37,11 +37,20 @@ A bússola flutuante ou o botão **Painel** do HUD abre as abas abaixo.
 | **Guild** | Melhor equipe para o Boss da Guild (só dano conta; 2 DPS + 2 amplificadores costuma ganhar) e quanto a sua equipe do Boss rende em relação a ela; prêmios por posição. Expedições: exigido de cada uma, chance se os 5 membros forem como o seu melhor herói do banco, qual entrar, quem mandar (com aviso se leva itens da equipe recomendada). Missões diárias e quais habilidades da guild pedir. |
 | **Meta** | O que o patch de 30/11 mudou (com o veredito do Corrupt) e a melhor equipe **para cada raridade** (Comum → Supremo), simulada de novo no código novo, com habilidades e conjuntos ajustados, onde gastar raridade primeiro (DPS → tanque → Seraphine/curandeiro → Elyon), a melhor mistura de raridades por orçamento, as tabelas raridade do herói × raridade do equipamento e nível × raridade, e as regras que o simulador provou. |
 | **Heróis** | Todos os seus heróis por poder; ★ marca a equipe recomendada. |
-| **⚙** | Liga/desliga cada sobreposição e o HUD. |
+| **⚙ Ajustes** | Liga/desliga cada sobreposição e o HUD. |
 
 **Simulação e aplicação.** O Helper lê o último save local e simula uma cópia num iframe isolado, utilizando os arquivos públicos de combate que a aba do jogo carregou. Só aciona os controles do jogo após você revisar e confirmar o plano. Você pode incluir a fase e o avanço automático no plano. A conferência final usa o salvamento normal do jogo.
 
 **Mover e redimensionar o painel.** Arraste o cabeçalho para mover e um dos cantos inferiores para mudar a largura e a altura. O navegador guarda o tamanho e as posições do painel e da bússola. Com foco em um controle, use as setas para mover ou redimensionar. Pressione Home em um dos cantos para restaurar o tamanho padrão.
+
+### Novidades da 1.9.2
+
+- **Visual novo:** painel com cartões, abas em grade (nada mais sobra numa segunda linha torta), nota e poder em destaque (agora → com as trocas), cards de herói com a cor da raridade, tabelas e botões mais legíveis. A barra fixa (HUD) e os selos nos cards do jogo seguem o mesmo estilo.
+- Trocar de aba volta para o topo.
+
+### Novidades da 1.9.1
+
+- **Mudanças:** botão **Aplicar estas mudanças no jogo** nos dois modos. Mostra cada passo, pede confirmação e aplica pelos controles do jogo; itens com cadeado ficam de fora.
 
 ### Novidades da 1.9
 

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Valor Idle Helper",
-  "version": "1.9.0",
+  "version": "1.9.2",
   "description": "Valor Idle Helper: o que fazer agora, sobreposições, simulação de campanha e meta por raridade (patch 30/11, com Corrupt).",
   "web_accessible_resources": [{"resources": ["assets/helper-compass.png"], "matches": ["https://valoridle.com.br/*"]}],
   "content_scripts": [

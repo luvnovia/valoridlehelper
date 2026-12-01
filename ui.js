@@ -17,8 +17,8 @@
   root.innerHTML = `
     <button id="vih-toggle" title="Abrir Valor Idle Helper · arraste para mover" aria-label="Valor Idle Helper" aria-controls="vih-panel" aria-expanded="false"><img draggable="false" alt="" src="${esc(launcherSource)}"></button>
     <aside id="vih-panel" hidden>
-      <header tabindex="0" aria-label="Mover o painel" title="Arraste para mover o painel"><span class="vih-panel-grip" aria-hidden="true">⠿</span><b>Valor Idle Helper</b><span id="vih-grade"></span><button id="vih-refresh" title="Ler o save de novo">↻</button><button id="vih-close" title="Fechar">×</button></header>
-      <nav><button data-tab="team" class="on">Sua equipe</button><button data-tab="moves">Mudanças</button><button data-tab="sim">Simulação</button><button data-tab="store">Mercado</button><button data-tab="forge">Forja</button><button data-tab="dung">Masmorras</button><button data-tab="guild">Guild</button><button data-tab="meta">Meta</button><button data-tab="roster">Heróis</button><button data-tab="cfg" title="Configurações">⚙</button></nav>
+      <header tabindex="0" aria-label="Mover o painel" title="Arraste para mover o painel"><span class="vih-panel-grip" aria-hidden="true">⠿</span><b>Valor Idle Helper<small>v${esc(D.helper || "")}</small></b><span id="vih-grade"></span><button id="vih-refresh" title="Ler o save de novo">↻</button><button id="vih-close" title="Fechar">×</button></header>
+      <nav><button data-tab="team" class="on">Sua equipe</button><button data-tab="moves">Mudanças</button><button data-tab="sim">Simulação</button><button data-tab="meta">Meta</button><button data-tab="roster">Heróis</button><button data-tab="store">Mercado</button><button data-tab="forge">Forja</button><button data-tab="dung">Masmorras</button><button data-tab="guild">Guild</button><button data-tab="cfg" title="Configurações">⚙ Ajustes</button></nav>
       <section id="vih-body"><p class="vih-muted">Abra o jogo e entre na sua conta; o helper lê o seu save sozinho.</p></section>
       <footer>
         <button type="button" data-vih-resize="left" aria-label="Redimensionar pelo canto esquerdo" title="Arraste para redimensionar. Use as setas para ajustar ou Home para restaurar."></button>
@@ -29,6 +29,7 @@
   document.documentElement.appendChild(root);
   const $ = (s) => root.querySelector(s);
   let tab = 'team', last = null, lastKey = '';
+  let applyState = null; // Mudanças apply: { snap, plan, ctl } between "ask" and "go"
   let movesMode = localStorage.getItem('vih-moves-mode') === 'all' ? 'all' : 'free';
   const panel = $('#vih-panel');
   const toggle = $('#vih-toggle');
@@ -44,9 +45,11 @@
   toggle.onclick = () => showPanel(panel.hidden);
   $('#vih-close').onclick = () => showPanel(false);
   $('#vih-refresh').onclick = () => refresh(true);
-  root.querySelectorAll('nav button').forEach((b) => (b.onclick = () => { tab = b.dataset.tab; root.querySelectorAll('nav button').forEach((x) => x.classList.toggle('on', x === b)); render(); }));
+  root.querySelectorAll('nav button').forEach((b) => (b.onclick = () => { tab = b.dataset.tab; root.querySelectorAll('nav button').forEach((x) => x.classList.toggle('on', x === b)); render(); $('#vih-body').scrollTop = 0; }));
 
   function refresh(force) {
+    // don't redraw under an open confirmation or a running apply (the save changes after every step)
+    if (!force && tab === 'moves' && applyState) return;
     const snapshot = VIH_SAVE.read();
     if (!snapshot) { $('#vih-body').innerHTML = '<p class="vih-muted">Nenhum save encontrado ainda. Entre na conta e jogue alguns segundos.</p>'; return; }
     const s = snapshot.save;
@@ -68,12 +71,12 @@
       <div class="vih-hk">${esc(sk)}</div>${sets ? `<div>${sets}</div>` : ''}</div>`;
   }
 
-  function powerLine(preview) {
-    const current = fmt(last.curPower);
+  // power now → after every swap of the selected mode, as two big figures
+  function powerKpis(preview) {
     const delta = last.curPower ? Math.round((preview.power / last.curPower - 1) * 1000) / 10 : 0;
-    const change = delta ? ` (${delta > 0 ? '+' : ''}${String(delta).replace('.', ',')}%)` : '';
-    const result = preview.moves.length ? ` agora → <b>${fmt(preview.power)}</b> com todas as trocas${change}` : ' · sem trocas sugeridas';
-    return `Poder estimado · ${preview.label}<br><b>${current}</b>${result}`;
+    const now = `<div class="vih-kpi"><small>Poder agora</small><b>${fmt(last.curPower)}</b></div>`;
+    if (!preview.moves.length) return `<div class="vih-kpis">${now}<div class="vih-kpi"><small>${esc(preview.label)}</small><b class="vih-good">✓</b><em>sem trocas</em></div></div>`;
+    return `<div class="vih-kpis">${now}<span class="vih-kpi-arrow">→</span><div class="vih-kpi up" title="Modo ${esc(preview.label)} da aba Mudanças"><small>Com as trocas</small><b>${fmt(preview.power)}</b>${delta ? `<em>${delta > 0 ? '+' : ''}${String(delta).replace('.', ',')}%</em>` : ''}</div></div>`;
   }
 
   // "O que fazer agora": short checklist; each line jumps to the tab that does it
@@ -111,17 +114,18 @@
     const go = e.target.closest?.('[data-vih-go]'); if (!go) return;
     const mode = go.dataset.vihGoMode;
     if (mode && mode !== movesMode) { movesMode = mode; localStorage.setItem('vih-moves-mode', mode); window.VIH_OV?.setMovesMode(mode); }
-    tab = go.dataset.vihGo; root.querySelectorAll('nav button').forEach((x) => x.classList.toggle('on', x.dataset.tab === tab)); render();
+    tab = go.dataset.vihGo; root.querySelectorAll('nav button').forEach((x) => x.classList.toggle('on', x.dataset.tab === tab)); render(); $('#vih-body').scrollTop = 0;
   });
 
   function viewTeam() {
     const a = last;
     const pct = Math.round(a.ratio * 100);
     const gradeTxt = { S: 'Ótima', A: 'Boa', B: 'Dá para melhorar', C: 'Fraca', D: 'Muito fraca' }[a.grade];
-    let h = `<div class="vih-sum"><div class="vih-big vih-g${a.grade}" title="Nota da equipe">${a.grade}</div><div>
-      <b>${gradeTxt}: sua equipe está em ${pct}% do melhor que dá para montar com os seus heróis e itens</b><br>
-      ${powerLine(VIH.movePreview(a, movesMode))}
-      <br><small>Fase ${a.save.prog ? a.save.prog.cur + 1 : '?'} · fronteira ${a.save.prog ? a.save.prog.max + 1 : '?'}${a.save.prog && a.save.prog.farm > 0 ? ' · <b class="vih-bad">treinando depois de perder para o chefe</b>' : ''}</small></div></div>`;
+    const prog = a.save.prog;
+    let h = `<div class="vih-sum"><div class="vih-big vih-g${a.grade}" title="Nota da equipe">${a.grade}</div><div class="vih-sum-txt">
+      <b>${gradeTxt}</b><span>Sua equipe está em <b>${pct}%</b> do melhor que dá para montar com os seus heróis e itens.</span>
+      ${powerKpis(VIH.movePreview(a, movesMode))}
+      <small class="vih-muted">Fase ${prog ? prog.cur + 1 : '?'} · fronteira ${prog ? prog.max + 1 : '?'}${prog && prog.farm > 0 ? ' · <b class="vih-bad">treinando depois de perder para o chefe</b>' : ''}</small></div></div>`;
     h += todoList(a);
     if (a.future && a.future.length) h += `<h4>Upgrades futuros (subir de nível primeiro)</h4><ul class="vih-notes">${a.future.map((f) => `<li><b>${esc(f.hero)}</b> <span style="color:${D.RAR[f.r].color}">${D.RAR[f.r].name}</span> Nv ${f.lv}: reavalie perto do Nv ${f.needLv}+.</li>`).join('')}</ul><p class="vih-muted">No nível mediano da equipe, o Helper estima +${Math.round(a.future[0].gain * 100)}% no placar interno.</p>`;
     if (a.notes.length) h += `<details class="vih-more"><summary>Dicas por herói (${a.notes.length})</summary><p class="vih-muted">Referências por função e raridade. Veja as trocas para o seu inventário na aba Mudanças.</p><ul class="vih-notes">${a.notes.map((n) => `<li class="k-${n.kind}"><b>${esc(n.hero)}</b> ${esc(n.text)}</li>`).join('')}</ul></details>`;
@@ -137,25 +141,94 @@
     window.VIH_OV?.setMovesMode(mode);
     render();
   });
+  // ---------- aplicar as mudanças da aba Mudanças ----------
+  // Turns the recommendation of the selected mode into a plan for apply-plan.js (the game's own controls, then a save check).
+  // Locked/pinned items can't be moved by those controls: their slot keeps what it has and the reason is listed.
+  function changesPlan(a, mode) {
+    let config, scope;
+    if (mode === 'all' && a.best) {
+      config = VIH_SEARCH.configuration(a.best.team, a.best.asg);
+      a.best.team.forEach((h, i) => { config.ab[h.id] = (a.best.skills[i] || h.ab).slice(); });
+      scope = 'all';
+    } else { config = VIH_SEARCH.configuration(a.cur, a.free.asg); scope = 'free'; }
+    const skipped = [];
+    for (const id of config.party) {
+      const h = a.heroMap.get(id);
+      for (const sl of VIH.SLOTS) {
+        const want = config.eq[id][sl] || 0, cur = (h.eq && h.eq[sl]) || 0;
+        if (want === cur) continue;
+        const it = want && a.itemMap.get(want), old = cur && a.itemMap.get(cur);
+        if (!((it && (it.lk || it.pn)) || (old && old.pn))) continue;
+        skipped.push(`${D.AGENTS[h.a].name} · ${VIH.SLOT_NAME[sl]}: ${it ? VIH.itemName(it) : 'vazio'} (item com cadeado ou fixado; troque à mão se quiser)`);
+        if (cur) config.eq[id][sl] = cur; else delete config.eq[id][sl];
+      }
+    }
+    const plan = { config, stage: a.save.prog ? a.save.prog.cur : 0, auto: !!(a.save.prog && a.save.prog.auto), scope };
+    return { plan, skipped, valid: VIH_SEARCH.preservesItems({ save: a.save, cur: a.cur, heroMap: a.heroMap, itemMap: a.itemMap }, config, scope) };
+  }
+  function applyBar(count) {
+    if (!count) return '';
+    return `<div class="vih-applybar"><button class="vih-apply-main" data-vih-apply="ask">Aplicar estas mudanças no jogo</button>
+      <small>O Helper faz cada troca pelos controles do próprio jogo e confere no save. Antes, mostra a lista e pede confirmação.</small><div data-vih-apply-out></div></div>`;
+  }
+  root.addEventListener('click', async (e) => {
+    const b = e.target.closest?.('[data-vih-apply]'); if (!b) return;
+    const box = root.querySelector('[data-vih-apply-out]'); if (!box) return;
+    const step = b.dataset.vihApply;
+    if (step === 'cancel') { applyState = null; box.innerHTML = ''; return; }
+    if (step === 'stop') { if (applyState && applyState.ctl) applyState.ctl.abort(new Error('Aplicação interrompida.')); return; }
+    if (step === 'ask') {
+      if (applyState && applyState.ctl) return; // already running
+      const snap = VIH_SAVE.read(); if (!snap) { box.innerHTML = '<p class="vih-bad">Save não encontrado. Jogue alguns segundos e tente de novo.</p>'; return; }
+      const a = VIH.analyze(snap.save), cp = changesPlan(a, movesMode);
+      if (!cp.valid) { box.innerHTML = '<p class="vih-bad">Não dá para aplicar este plano automaticamente (algum item mudou de dono ou está fixado). Faça à mão pela lista acima.</p>'; return; }
+      const list = VIH_APPLY.differences(snap.save, cp.plan, false);
+      if (!list.length) { box.innerHTML = `<p class="vih-good">Nada para aplicar ✓</p>${cp.skipped.length ? `<p class="vih-muted">${cp.skipped.map(esc).join('<br>')}</p>` : ''}`; return; }
+      applyState = { snap, plan: cp.plan };
+      box.innerHTML = `<p><b>${list.length} passo(s) no jogo:</b></p><ol class="vih-moves">${list.map((l) => `<li>${esc(l)}</li>`).join('')}</ol>
+        ${cp.skipped.length ? `<p class="vih-warn">Fica de fora:<br>${cp.skipped.map(esc).join('<br>')}</p>` : ''}
+        <p class="vih-muted">Não mexa no jogo até terminar (cada passo leva um instante). Dá para parar a qualquer momento.</p>
+        <div class="vih-apply-btns"><button class="vih-apply-main" data-vih-apply="go">Confirmar e aplicar</button><button data-vih-apply="cancel">Cancelar</button></div>`;
+      return;
+    }
+    if (step === 'go' && applyState && !applyState.ctl) {
+      const st = applyState; st.ctl = new AbortController();
+      box.innerHTML = '<p class="vih-apply-status" role="status">Aplicando…</p><div class="vih-apply-btns"><button data-vih-apply="stop">Parar</button></div>';
+      const status = (t) => { const el = root.querySelector('.vih-apply-status'); if (el) el.textContent = t; };
+      try {
+        const r = await VIH_APPLY.run(st.plan, { key: st.snap.key, signature: VIH_SAVE.signature(st.snap.save) }, false, st.ctl.signal, status);
+        const team = r.save.party.map((id) => r.save.heroes.find((h) => h.id === id)).filter(Boolean);
+        const msg = `Pronto: ${r.steps} passo(s) aplicados e confirmados no save. Poder estimado agora ${fmt(VIH.teamPower(team, new Map(r.save.items.map((it) => [it.id, it]))))}.`;
+        applyState = null; status(msg);
+        setTimeout(() => { refresh(true); const out = root.querySelector('[data-vih-apply-out]'); if (out) out.innerHTML = `<p class="vih-good">${esc(msg)}</p>`; }, 1200);
+      } catch (err) {
+        applyState = null;
+        box.innerHTML = `<p class="vih-bad">${esc(err.message)}</p><p class="vih-muted">O que já foi feito continua no jogo. Clique em ↻ para ver o que falta.</p>`;
+      }
+    }
+  });
+
   function viewMoves() {
+    if (applyState && !applyState.ctl) applyState = null; // a fresh view has no open confirmation
     const a = last, b = a.best;
     const sw = `<div class="vih-sw"><button data-vih-mode="free" class="${movesMode === 'free' ? 'on' : ''}">Só itens livres<small>sem tirar de ninguém da equipe</small></button><button data-vih-mode="all" class="${movesMode === 'all' ? 'on' : ''}">Reorganizar tudo<small>equipe, itens e habilidades</small></button></div>
-      <p>${powerLine(VIH.movePreview(a, movesMode))}</p>`;
+      ${powerKpis(VIH.movePreview(a, movesMode))}`;
     if (movesMode === 'free') {
       const f = a.free;
       let h = sw + `<p class="vih-muted">Melhor item para cada herói da equipe usando só itens <b>soltos no inventário</b> ou de <b>heróis da reserva</b>, sem desequipar nenhum outro herói da equipe. Conjuntos contam.</p>`;
       if (!f.moves.length) return h + '<p class="vih-good">Cada herói já está com o melhor item livre em cada espaço ✓</p>';
-      h += `<p class="vih-good"><b>${f.moves.length} troca(s) · ${f.gain >= 0 ? '+' : ''}${(f.gain * 100).toFixed(1).replace('.', ',')}% no placar interno</b>.</p>`;
+      h += `<p class="vih-good"><b>${f.moves.length} troca(s) · ${f.gain >= 0 ? '+' : ''}${(f.gain * 100).toFixed(1).replace('.', ',')}% no placar interno</b>.</p>` + applyBar(f.moves.length);
       for (const ph of f.perHero) {
         const list = f.moves.filter((m) => m.heroId === ph.id); if (!list.length) continue;
         h += `<h4>${esc(ph.hero)} · poder ${fmt(ph.before)} → ${fmt(ph.after)}</h4><ol class="vih-moves">${list.map((m) => `<li>${esc(m.text.replace(ph.hero + ' · ', ''))}</li>`).join('')}</ol>`;
       }
-      h += '<p class="vih-muted">No jogo: aba Heróis → herói → toque no espaço → escolha o item (o selo ✓ livre marca o certo).</p>';
+      h += '<p class="vih-muted">Prefere fazer à mão? No jogo: aba Heróis → herói → toque no espaço → escolha o item (o selo ✓ livre marca o certo).</p>';
       return h;
     }
     if (!b) return sw + '<p>Sem recomendação.</p>';
-    let h = sw + `<p class="vih-muted">Melhor opção encontrada: <b>${esc(b.shape)}</b>. Faça as mudanças no jogo (aba Heróis → herói → espaço / habilidade).</p>`;
+    let h = sw + `<p class="vih-muted">Melhor opção encontrada: <b>${esc(b.shape)}</b>. Aplique com o botão abaixo ou faça à mão no jogo (aba Heróis → herói → espaço / habilidade).</p>`;
     if (!a.moves.length) return h + '<p class="vih-good">Nada para mudar: sua equipe já está igual à recomendação.</p>';
+    h += applyBar(a.moves.length);
     const groups = { team: 'Trocas na equipe', skill: 'Habilidades', item: 'Equipamentos' };
     for (const g of ['team', 'skill', 'item']) {
       const list = a.moves.filter((m) => m.type === g); if (!list.length) continue;
